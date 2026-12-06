@@ -6,53 +6,88 @@
 <meta name="theme-color" content="#2f5d34">
 <title>AgroGestión A70</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style id="estiloPagina">@page{size:A4 portrait;margin:10mm}</style>
 <style>
-:root{--verde:#2f5d34;--verde2:#4b8a50;--claro:#eef4ec;--tierra:#8a6a3b;--txt:#1e2a1f;--gris:#6b766c;--borde:#d6dfd3;--rojo:#b3261e;--fondo:#f7f8f4}
+:root{--verde:#2f5d34;--verde2:#4b8a50;--claro:#eef4ec;--tierra:#8a6a3b;--txt:#1e2a1f;--gris:#6b766c;--borde:#d6dfd3;--rojo:#b3261e;--ambar:#b26a00;--fondo:#f7f8f4;--menu:230px}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);background:var(--fondo);font-size:16px}
-header{background:var(--verde);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px}
-header h1{font-size:18px;margin:0;flex:1}
-header small{opacity:.85}
-nav{display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--borde);padding:0 8px;position:sticky;top:0;z-index:9}
-nav button{background:none;border:0;padding:12px 14px;font-size:15px;color:var(--gris);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
-nav button.on{color:var(--verde);border-color:var(--verde);font-weight:600}
-main{max-width:1100px;margin:0 auto;padding:16px}
+header{background:var(--verde);color:#fff;height:52px;padding:0 14px;display:flex;align-items:center;gap:12px;position:fixed;top:0;left:0;right:0;z-index:20}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{opacity:.85;white-space:nowrap}
+#btnMenu{display:none;background:none;border:0;color:#fff;font-size:26px;cursor:pointer;padding:0 4px}
+aside{position:fixed;top:52px;left:0;bottom:0;width:var(--menu);background:#fff;border-right:1px solid var(--borde);overflow-y:auto;z-index:15;padding:10px 0}
+aside button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-left:4px solid transparent;padding:12px 16px;font-size:15px;color:var(--txt);cursor:pointer;text-align:left}
+aside button:hover{background:var(--claro)}
+aside button.on{border-left-color:var(--verde);background:var(--claro);color:var(--verde);font-weight:600}
+aside .sep{height:1px;background:var(--borde);margin:8px 12px}
+aside .grupo{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris);padding:14px 16px 4px;border-top:1px solid var(--borde);margin-top:6px}
+.rev table{font-size:13px}
+.rev td{padding:4px;vertical-align:middle}
+.rev input,.rev select{font-size:13px;padding:5px 6px;margin:0;min-width:0}
+.rev select{min-width:105px}.rev input[type=date]{min-width:125px}.rev input[type=time]{min-width:80px}
+.rev input[data-k=observaciones]{min-width:140px}
+.rev th.ord{cursor:pointer;white-space:nowrap;user-select:none}
+.rev th.ord:hover{color:var(--verde)}
+.rev tr.cambiado td{background:#fff8e1}
+.rev tr.pend-fila td:first-child{box-shadow:inset 4px 0 0 var(--ambar)}
+.hoja tr.dia td{background:#eef4ec;font-weight:700}
+.hoja tr.subtotal td{font-weight:600;border-top:1.5px solid #777}
+aside .badge{margin-left:auto;background:var(--ambar);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px}
+#velo{display:none}
+main{margin-left:var(--menu);padding:68px 18px 90px;max-width:calc(1200px + var(--menu))}
+body.sin-sesion aside,body.sin-sesion #btnMenu{display:none!important}
+body.sin-sesion main{margin-left:0}
 .card{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:14px;margin-bottom:12px}
 .fila{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .fila>label{flex:1 1 150px}
 label{display:block;font-size:13px;color:var(--gris)}
 input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--borde);border-radius:8px;font-size:16px;background:#fff;color:var(--txt);margin-top:3px;font-family:inherit}
+input:disabled,select:disabled{background:#f0f2ee;color:#555}
 textarea{min-height:60px}
-input[type=checkbox]{width:auto;margin-right:6px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0;transform:scale(1.2)}
+label.chk{display:flex;align-items:center;font-size:15px;color:var(--txt);padding:10px 0}
 button.btn{background:var(--verde);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;cursor:pointer}
 button.btn:disabled{opacity:.5;cursor:default}
 button.sec{background:#fff;color:var(--verde);border:1px solid var(--verde)}
 button.peligro{background:var(--rojo)}
+button.aviso-btn{background:#fff;color:var(--ambar);border:1px solid var(--ambar)}
 button.mini{padding:6px 10px;font-size:13px}
 button.x{background:none;border:0;color:var(--rojo);font-size:22px;cursor:pointer;padding:0 6px;line-height:1}
 .oculto{display:none!important}
-.faena{cursor:pointer}
-.faena:hover{border-color:var(--verde2)}
-.faena .cab{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.faena .tipo{font-weight:600;color:var(--verde)}
-.faena .meta{color:var(--gris);font-size:14px;margin-top:4px}
+h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
+.reg{display:flex;gap:10px;align-items:flex-start}
+.reg .cuerpo-reg{flex:1;cursor:pointer;min-width:0}
+.reg .cab{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.reg .tipo{font-weight:600;color:var(--verde)}
+.meta{color:var(--gris);font-size:14px;margin-top:4px}
 .coste{font-weight:600;white-space:nowrap}
+.etq{display:inline-block;font-size:12px;border-radius:10px;padding:2px 8px;margin-right:4px;font-weight:600}
+.etq.pend{background:#fff3df;color:var(--ambar)}
+.etq.ok{background:#e3f1e3;color:var(--verde)}
+.etq.borrar{background:#fde7e6;color:var(--rojo)}
 .aviso{color:var(--tierra);font-size:13px}
+.horas-calc{font-size:15px;padding:8px 0;color:var(--verde);font-weight:600}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
 .linea{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}
 .linea select{flex:3}.linea input{flex:1;min-width:70px}
 .linea .u{font-size:13px;color:var(--gris);padding-bottom:10px;min-width:22px}
 table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
-th,td{padding:8px;border-bottom:1px solid var(--borde);text-align:left}
-th{background:var(--claro);font-weight:600;position:sticky;top:0}
+th,td{padding:7px 8px;border-bottom:1px solid var(--borde);text-align:left;vertical-align:top}
+th{background:var(--claro);font-weight:600}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center}
+td.pre{white-space:pre-line}
 tr.total td{font-weight:700;background:var(--claro)}
+table.fija{table-layout:fixed}
+table.fija td,table.fija th{overflow-wrap:anywhere}
+.anchos td{vertical-align:middle}.anchos input{max-width:110px}
+tr.pendiente td{color:#8a8a8a;font-style:italic}
 .tabla{overflow-x:auto;border:1px solid var(--borde);border-radius:10px}
 .subnav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .subnav button{border:1px solid var(--borde);background:#fff;border-radius:20px;padding:6px 14px;cursor:pointer;font-size:14px}
 .subnav button.on{background:var(--verde);color:#fff;border-color:var(--verde)}
 .inactivo{opacity:.55}
-dialog{border:0;border-radius:12px;padding:0;max-width:560px;width:calc(100% - 24px)}
+dialog{border:0;border-radius:12px;padding:0;max-width:600px;width:calc(100% - 20px)}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog .cuerpo{padding:16px}
 dialog h2{margin:0 0 10px;font-size:18px}
@@ -60,29 +95,68 @@ dialog h2{margin:0 0 10px;font-size:18px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--txt);color:#fff;padding:10px 18px;border-radius:8px;z-index:99;max-width:90%;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.ver{opacity:1}
 #toast.err{background:var(--rojo)}
-#login{max-width:360px;margin:60px auto}
+#login{max-width:360px;margin:40px auto}
 #login h2{color:var(--verde);margin-top:0}
 .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.kpi{flex:1 1 140px;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px}
+.kpi{flex:1 1 130px;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px}
 .kpi b{display:block;font-size:20px;color:var(--verde)}
 .kpi span{font-size:13px;color:var(--gris)}
 .fab{position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;font-size:30px;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:8}
-@media (max-width:600px){main{padding:10px}header h1{font-size:16px}header small{font-size:12px}th,td{padding:6px}}
+/* Hojas imprimibles */
+.hoja{background:#fff;border:1px solid var(--borde);border-radius:6px;padding:18px;margin-top:12px;overflow-x:auto}
+.hoja h3{margin:4px 0 2px;font-size:20px}
+.hoja .periodo{margin-bottom:12px;font-size:14px}
+.hoja table{font-size:13px}
+.hoja th,.hoja td{border:1px solid #bbb;padding:5px 6px}
+.hoja .firma{margin-top:30px;font-size:12px;color:var(--gris)}
+@media (max-width:900px){
+  #btnMenu{display:block}
+  aside{transform:translateX(-100%);transition:transform .2s;box-shadow:2px 0 10px rgba(0,0,0,.2)}
+  body.menu-abierto aside{transform:none}
+  body.menu-abierto #velo{display:block;position:fixed;inset:52px 0 0 0;background:rgba(0,0,0,.3);z-index:14}
+  main{margin-left:0;padding:64px 10px 90px}
+  header h1{font-size:16px} header small{font-size:12px}
+  th,td{padding:6px}
+}
+@media print{
+  header,aside,#velo,.no-print,.fab,#toast{display:none!important}
+  main{margin:0;padding:0;max-width:none}
+  body{background:#fff;font-size:12px}
+  .vista:not(.imprimible){display:none!important}
+  .hoja,.tabla{border:0;padding:0;margin:0;overflow:visible}
+  #resInforme table{font-size:10px}
+  .hoja table{font-size:10.5px}
+  .hoja.apaisado table{font-size:9.5px}
+  .hoja th,.hoja tr.dia td{background:#e8e8e8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr{page-break-inside:avoid}
+}
 </style>
 </head>
-<body>
+<body class="sin-sesion">
 
 <header>
+  <button id="btnMenu" onclick="document.body.classList.toggle('menu-abierto')" aria-label="Menú">☰</button>
   <h1>🌱 AgroGestión A70</h1>
   <small id="quien"></small>
   <button id="btnSalir" class="btn sec mini oculto" onclick="salir()">Salir</button>
 </header>
-<nav id="menu" class="oculto">
-  <button data-v="faenas" class="on">Faenas</button>
-  <button data-v="informes" class="solo-admin">Informes</button>
-  <button data-v="maestros" class="solo-admin">Maestros y tarifas</button>
-  <button data-v="usuarios" class="solo-admin">Usuarios</button>
-</nav>
+<div id="velo" onclick="document.body.classList.remove('menu-abierto')"></div>
+
+<aside id="menu">
+  <button data-v="faenas" class="on">📋 <span id="mnFaenas">Faenas</span></button>
+  <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
+  <div class="grupo staff">Informes en papel</div>
+  <button data-v="pago" class="staff">💶 Pago semanal (todos)</button>
+  <button data-v="semtrab" class="staff">👷 Semanal por trabajador</button>
+  <div class="grupo staff">Informes en pantalla</div>
+  <button data-v="detalle" class="staff">🔎 Registros con filtros</button>
+  <button data-v="informes" class="staff">📊 Costes agrupados</button>
+  <button data-v="campanas" class="staff">🌾 Costes por campaña</button>
+  <div class="grupo staff">Administración</div>
+  <button data-v="maestros" class="staff">🗂️ Maestros y tarifas</button>
+  <button data-v="borrados" class="admin">🗑️ Solicitudes de borrado<span id="bdgBorrar" class="badge oculto"></span></button>
+  <button data-v="usuarios" class="admin">🔑 Usuarios</button>
+</aside>
 
 <main>
   <!-- LOGIN -->
@@ -97,94 +171,201 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
   <!-- FAENAS -->
   <section id="v-faenas" class="vista oculto">
+    <h2 class="tit" id="titFaenas">Faenas</h2>
     <div class="card fila">
       <label>Desde<input type="date" id="ffDesde"></label>
       <label>Hasta<input type="date" id="ffHasta"></label>
+      <label class="staff">Trabajador<select id="ffTrab"></select></label>
       <label>Parcela<select id="ffParcela"></select></label>
-      <label>Cultivo<select id="ffCultivo"></select></label>
-      <label>Faena<select id="ffTipo"></select></label>
+      <label>Estado<select id="ffEstado">
+        <option value="">Todos</option><option value="pend">Pendientes de validar</option>
+        <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
       <button class="btn sec" onclick="cargarFaenas(true)">Filtrar</button>
+    </div>
+    <div class="staff fila" style="margin-bottom:10px">
+      <button class="btn mini" onclick="validarSeleccion()">✓ Validar seleccionados</button>
+      <button class="btn sec mini" onclick="selPendientes()">Seleccionar pendientes</button>
     </div>
     <div id="kpiFaenas" class="kpis"></div>
     <div id="listaFaenas"></div>
     <div style="text-align:center"><button id="btnMas" class="btn sec oculto" onclick="cargarFaenas(false)">Cargar más</button></div>
-    <button class="btn fab" title="Nueva faena" onclick="abrirFaena()">+</button>
+    <button class="btn fab" title="Nuevo registro" onclick="abrirFaena()">+</button>
   </section>
 
-  <!-- INFORMES -->
-  <section id="v-informes" class="vista oculto">
+  <!-- REVISIÓN (tabla editable) -->
+  <section id="v-revision" class="vista oculto">
+    <h2 class="tit">Revisar registros</h2>
     <div class="card fila">
+      <label>Desde<input type="date" id="rvDesde"></label>
+      <label>Hasta<input type="date" id="rvHasta"></label>
+      <label>Trabajador<select id="rvTrab"></select></label>
+      <label>Parcela<select id="rvParcela"></select></label>
+      <label>Estado<select id="rvEstado"><option value="">Todos</option><option value="pend">Pendientes de validar</option><option value="ok">Validados</option></select></label>
+      <button class="btn sec" onclick="cargarRevision()">Filtrar</button>
+    </div>
+    <div class="fila" style="margin-bottom:10px;align-items:center">
+      <button class="btn mini" onclick="validarSelRev()">✓ Validar seleccionados</button>
+      <span id="rvInfo" class="aviso"></span>
+    </div>
+    <p class="aviso" style="margin-top:0">Edita directamente en la tabla y pulsa <b>Guardar</b> en la fila (se resalta en amarillo al cambiarla). Pulsa en los títulos con ▲▼ para ordenar. Los productos se editan con ✎.</p>
+    <div id="rvTabla" class="tabla rev"></div>
+  </section>
+
+  <!-- INFORME DE REGISTROS CON FILTROS -->
+  <section id="v-detalle" class="vista oculto">
+    <h2 class="tit no-print">Registros con filtros</h2>
+    <div class="card fila no-print">
+      <label>Desde<input type="date" id="dtDesde"></label>
+      <label>Hasta<input type="date" id="dtHasta"></label>
+      <label>Parcela<select id="dtParcela"></select></label>
+      <label>Cultivo<select id="dtCultivo"></select></label>
+      <label>Faena<select id="dtTipo"></select></label>
+      <label>Trabajador<select id="dtTrab"></select></label>
+      <label>Estado<select id="dtEstado"><option value="ok">Validados</option><option value="pend">Pendientes</option><option value="">Todos</option></select></label>
+      <button class="btn" onclick="informeDetalle()">Generar</button>
+      <button class="btn sec" onclick="exportarCSV(informeDet)">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('detalle','landscape')">🖨️ Imprimir</button>
+    </div>
+    <div id="kpiDet" class="kpis no-print"></div>
+    <div id="dtRes"></div>
+  </section>
+
+  <!-- COSTES POR CAMPAÑA -->
+  <section id="v-campanas" class="vista oculto">
+    <h2 class="tit no-print">Costes por parcela, cultivo y campaña <small class="aviso">(solo registros validados)</small></h2>
+    <div class="card fila no-print">
+      <label>Parcela<select id="cpParcela"></select></label>
+      <label>Cultivo<select id="cpCultivo"></select></label>
+      <label>Situación<select id="cpSituacion"><option value="">Todas</option><option value="curso">En curso</option><option value="cerrada">Terminadas</option></select></label>
+      <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="cpSin" checked>Incluir gastos sin campaña</label>
+      <button class="btn" onclick="informeCampanas()">Generar</button>
+      <button class="btn sec" onclick="exportarCSV(informeCamp)">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('campanas','landscape')">🖨️ Imprimir</button>
+    </div>
+    <div id="kpiCamp" class="kpis no-print"></div>
+    <div id="cpRes"></div>
+  </section>
+
+  <!-- PAGO SEMANAL -->
+  <section id="v-pago" class="vista oculto">
+    <div class="no-print">
+      <h2 class="tit">Pago semanal</h2>
+      <div class="card fila">
+        <label>Día de pago (viernes)<select id="pgViernes"></select></label>
+        <button class="btn" onclick="informePago()">Generar</button>
+        <button class="btn sec" onclick="imprimir('pago','portrait')">🖨️ Imprimir</button>
+      </div>
+      <div id="pgAviso" class="aviso"></div>
+    </div>
+    <div id="pgHoja" class="hoja oculto"></div>
+  </section>
+
+  <!-- INFORME SEMANAL POR TRABAJADOR -->
+  <section id="v-semtrab" class="vista oculto">
+    <div class="no-print">
+      <h2 class="tit">Informe semanal por trabajador</h2>
+      <div class="card fila">
+        <label>Trabajador<select id="stTrab"></select></label>
+        <label>Semana que se paga el viernes<select id="stViernes"></select></label>
+        <button class="btn" onclick="informeTrabajador()">Generar</button>
+        <button class="btn sec" onclick="imprimir('semtrab','landscape')">🖨️ Imprimir</button>
+      </div>
+    </div>
+    <div id="stHoja" class="hoja apaisado oculto"></div>
+  </section>
+
+  <!-- INFORMES DE COSTES -->
+  <section id="v-informes" class="vista oculto">
+    <h2 class="tit no-print">Informes de costes <small class="aviso">(solo registros validados)</small></h2>
+    <div class="card fila no-print">
       <label>Desde<input type="date" id="fiDesde"></label>
       <label>Hasta<input type="date" id="fiHasta"></label>
       <label>Parcela<select id="fiParcela"></select></label>
       <label>Cultivo<select id="fiCultivo"></select></label>
+      <label>Trabajador<select id="fiTrab"></select></label>
       <label>Agrupar por
         <select id="fiAgrupar">
-          <option value="parcela">Parcela</option>
-          <option value="cultivo">Cultivo</option>
-          <option value="parcela_cultivo">Parcela + cultivo</option>
-          <option value="tipo_faena">Tipo de faena</option>
-          <option value="mes">Mes</option>
-          <option value="trabajador">Trabajador</option>
+          <option value="parcela">Parcela</option><option value="cultivo">Cultivo</option>
+          <option value="parcela_cultivo">Parcela + cultivo</option><option value="tipo_faena">Tipo de faena</option>
+          <option value="mes">Mes</option><option value="trabajador">Trabajador</option>
           <option value="productos">Productos aplicados (cuaderno)</option>
-        </select>
-      </label>
+        </select></label>
       <button class="btn" onclick="generarInforme()">Generar</button>
       <button class="btn sec" onclick="exportarCSV()">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('informes','landscape')">🖨️ Imprimir</button>
     </div>
-    <div id="kpiInforme" class="kpis"></div>
+    <div id="kpiInforme" class="kpis no-print"></div>
     <div id="resInforme"></div>
   </section>
 
   <!-- MAESTROS -->
   <section id="v-maestros" class="vista oculto">
+    <h2 class="tit">Maestros y tarifas</h2>
     <div class="subnav" id="subMaestros"></div>
-    <div class="fila" style="margin-bottom:10px">
+    <div id="mBarra" class="fila" style="margin-bottom:10px">
       <label style="flex:2"><input id="mBuscar" placeholder="Buscar…" oninput="pintarMaestro()"></label>
-      <label style="flex:0 0 auto"><input type="checkbox" id="mInactivos" onchange="pintarMaestro()">Ver inactivos</label>
+      <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="mInactivos" onchange="pintarMaestro()">Ver inactivos</label>
       <button class="btn" onclick="editarMaestro()">+ Añadir</button>
     </div>
     <div id="listaMaestro" class="tabla"></div>
   </section>
 
+  <!-- SOLICITUDES DE BORRADO -->
+  <section id="v-borrados" class="vista oculto">
+    <h2 class="tit">Solicitudes de borrado</h2>
+    <div class="card aviso">Registros marcados por un supervisor. Si un dato está en uso (por ejemplo, una parcela con faenas) no se puede borrar: márcalo como inactivo.</div>
+    <div id="listaBorrados"></div>
+  </section>
+
   <!-- USUARIOS -->
   <section id="v-usuarios" class="vista oculto">
+    <h2 class="tit">Usuarios</h2>
     <div class="card" style="font-size:14px">
-      Los usuarios nuevos se crean en <b>Supabase → Authentication → Users → Add user</b> (marcar “Auto confirm”).
-      Entran como <b>encargado</b>; aquí puedes cambiar su nombre, rol o desactivarlos.
+      Los usuarios se crean en <b>Supabase → Authentication → Users → Add user</b> (marcar “Auto Confirm User”) y entran con rol <b>Usuario</b>.
+      Aquí les pones nombre, rol y, si son trabajadores, el trabajador al que corresponden (necesario para que registren sus faenas).
     </div>
     <div id="listaUsuarios" class="tabla"></div>
   </section>
 </main>
 
-<!-- DIÁLOGO FAENA -->
+<!-- DIÁLOGO REGISTRO DE FAENA -->
 <dialog id="dFaena">
-  <form class="cuerpo" id="fFaena" method="dialog" onsubmit="return false">
-    <h2 id="dfTitulo">Nueva faena</h2>
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="dfTitulo">Nuevo registro</h2>
+    <div id="dfEstado" style="margin-bottom:8px"></div>
     <div class="fila">
-      <label>Fecha<input type="date" id="dfFecha" required></label>
-      <label>Tipo de faena<select id="dfTipo" required></select></label>
+      <label>Fecha (inicio)<input type="date" id="dfFecha" required></label>
+      <label>Trabajador<select id="dfTrab" required></select></label>
+      <label id="lbPersonas" class="oculto">Nº personas (incluido el manijero)<input type="number" min="1" step="1" inputmode="numeric" id="dfPersonas" value="1"></label>
     </div>
     <div class="fila">
       <label>Parcela<select id="dfParcela" required></select></label>
       <label>Cultivo<select id="dfCultivo"></select></label>
     </div>
     <div class="fila">
+      <label>Faena<select id="dfTipo" required></select></label>
       <label>Superficie trabajada (ha)<input type="number" step="0.0001" min="0" inputmode="decimal" id="dfSup"></label>
     </div>
+    <div class="fila">
+      <label>Hora inicio<input type="time" id="dfIni" required></label>
+      <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="dfPeonada"><span id="lbPeonada">Peonada</span></label>
+      <label>Hora fin<input type="time" id="dfFin"></label>
+    </div>
+    <div id="dfHoras" class="horas-calc"></div>
     <div class="lineas">
-      <h3>👷 Trabajadores</h3><div id="lnTrab"></div>
-      <button type="button" class="btn sec mini" onclick="addLinea('trab')">+ Trabajador</button>
-      <button type="button" class="btn sec mini" onclick="igualarHoras()">Mismas horas a todos</button>
-      <h3>🚜 Maquinaria</h3><div id="lnMaq"></div>
-      <button type="button" class="btn sec mini" onclick="addLinea('maq')">+ Máquina</button>
+      <div id="bloqueMaq">
+        <h3>🚜 Maquinaria</h3>
+        <select id="dfMaq"></select>
+      </div>
       <h3>🧪 Productos</h3><div id="lnProd"></div>
-      <button type="button" class="btn sec mini" onclick="addLinea('prod')">+ Producto</button>
+      <button type="button" class="btn sec mini" onclick="addProducto()">+ Producto</button>
     </div>
     <label style="margin-top:12px">Observaciones<textarea id="dfObs"></textarea></label>
     <div id="dfCostes" class="aviso"></div>
     <div class="pie">
       <button type="button" class="btn peligro oculto" id="dfBorrar" onclick="borrarFaena()">Borrar</button>
+      <button type="button" class="btn aviso-btn oculto" id="dfMarcar" onclick="marcarBorrarFaena()">Solicitar borrado</button>
+      <button type="button" class="btn sec oculto" id="dfValidar" onclick="validarFaenaDialogo()">✓ Validar</button>
       <button type="button" class="btn sec" onclick="dFaena.close()">Cancelar</button>
       <button type="button" class="btn" id="dfGuardar" onclick="guardarFaena()">Guardar</button>
     </div>
@@ -198,6 +379,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <div id="dmCampos"></div>
     <div id="dmTarifas"></div>
     <div class="pie">
+      <button type="button" class="btn peligro oculto" id="dmBorrar" onclick="borrarMaestro()">Borrar</button>
       <button type="button" class="btn sec" onclick="dMaestro.close()">Cerrar</button>
       <button type="button" class="btn" onclick="guardarMaestro()">Guardar</button>
     </div>
@@ -208,8 +390,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
 <script>
 // =====================================================================
-//  CONFIGURACIÓN: pega aquí los datos de tu proyecto Supabase
-//  (Supabase → Project Settings → API)
+//  CONFIGURACIÓN: datos de tu proyecto Supabase
+//  (Supabase → Project Settings → API Keys / Data API)
 // =====================================================================
 const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
@@ -220,19 +402,30 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur = n => (Number(n)||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
 const num = (n,d=2) => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:d});
+const hh = n => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fechaES = f => f ? f.split('-').reverse().join('/') : '';
-const hoy = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD local
+const hora = t => t ? t.slice(0,5) : '';
+const ymd = d => d.toLocaleDateString('sv-SE');
+const aFecha = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const sumarDias = (s,n) => { const d=aFecha(s); d.setDate(d.getDate()+n); return ymd(d); };
+const hoy = () => ymd(new Date());
+const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const ROLES = {admin:'Administrador', supervisor:'Supervisor', usuario:'Usuario'};
 
-let usuario = null, perfil = null, esAdmin = false;
-const M = {}; // maestros en memoria
+let usuario=null, perfil=null, esAdmin=false, esStaff=false;
+const M = {};
 
 function toast(msg, err=false){
   const t=$('toast'); t.textContent=msg; t.className='ver'+(err?' err':'');
   clearTimeout(t._h); t._h=setTimeout(()=>t.className='', err?5000:2500);
 }
-function fallo(error){ console.error(error); toast('Error: '+(error?.message||error), true); }
-
-// Carga todas las filas superando el límite de 1000 de Supabase
+function fallo(error){
+  console.error(error);
+  let m = error?.message || String(error);
+  if(error?.code==='23505') m='Ya existe un registro con ese nombre';
+  if(error?.code==='23503') m='No se puede borrar: está en uso en otros registros. Márcalo como inactivo.';
+  toast('Error: '+m, true);
+}
 async function todo(query){
   const out=[]; const paso=1000;
   for(let i=0;;i+=paso){
@@ -262,23 +455,47 @@ async function iniciar(){
     toast('Tu usuario no está activo. Contacta con el administrador.', true);
     await sb.auth.signOut(); return;
   }
-  perfil = data; esAdmin = perfil.rol==='admin';
-  $('login').classList.add('oculto');
-  $('menu').classList.remove('oculto'); $('btnSalir').classList.remove('oculto');
-  $('quien').textContent = `${perfil.nombre||perfil.email} · ${perfil.rol}`;
-  document.querySelectorAll('.solo-admin').forEach(b=>b.classList.toggle('oculto', !esAdmin));
+  perfil=data; esAdmin=perfil.rol==='admin'; esStaff=esAdmin||perfil.rol==='supervisor';
+  document.body.classList.remove('sin-sesion');
+  $('login').classList.add('oculto'); $('btnSalir').classList.remove('oculto');
+  $('quien').textContent = `${perfil.nombre||perfil.email} · ${ROLES[perfil.rol]}`;
+  document.querySelectorAll('.staff').forEach(e=>e.classList.toggle('oculto', !esStaff));
+  document.querySelectorAll('.admin').forEach(e=>e.classList.toggle('oculto', !esAdmin));
+  if(!esStaff){ $('mnFaenas').textContent='Mis faenas'; $('titFaenas').textContent='Mis faenas'; }
   try { await cargarMaestros(); } catch(e){ return fallo(e); }
-  $('fiDesde').value = new Date().getFullYear()+'-01-01'; $('fiHasta').value = hoy();
-  verVista('faenas');
+  if(!esStaff && !perfil.trabajador_id) toast('Tu usuario no está vinculado a un trabajador: pide al administrador que lo vincule.', true);
+  const d=new Date(); d.setDate(d.getDate()-30); $('ffDesde').value=ymd(d);
+  const d2=new Date(); d2.setDate(d2.getDate()-14); $('rvDesde').value=ymd(d2);
+  $('dtDesde').value=new Date().getFullYear()+'-01-01'; $('dtHasta').value=hoy();
+  $('fiDesde').value=new Date().getFullYear()+'-01-01'; $('fiHasta').value=hoy();
+  rellenarViernes();
+  verVista(esStaff?'faenas':'faenas');
+  contadores();
 }
 
 document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>verVista(b.dataset.v));
+let vistaActual='faenas';
 function verVista(v){
+  vistaActual=v;
+  document.body.classList.remove('menu-abierto');
   document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
   document.querySelectorAll('.vista').forEach(s=>s.classList.toggle('oculto', s.id!=='v-'+v));
   if(v==='faenas') cargarFaenas(true);
   if(v==='maestros') pintarSubMaestros();
   if(v==='usuarios') cargarUsuarios();
+  if(v==='borrados') cargarBorrados();
+  if(v==='revision') cargarRevision();
+}
+function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else cargarFaenas(true); contadores(); }
+async function contadores(){
+  if(!esStaff) return;
+  const {count} = await sb.from('faenas').select('id',{count:'exact',head:true}).eq('validada',false);
+  $('bdgPend').textContent=count||''; $('bdgPend').classList.toggle('oculto', !count);
+  if(esAdmin){
+    let total=0;
+    for(const t of TABLAS_BORRADO){ const r=await sb.from(t.tabla).select('id',{count:'exact',head:true}).eq('borrar_solicitado',true); total+=r.count||0; }
+    $('bdgBorrar').textContent=total||''; $('bdgBorrar').classList.toggle('oculto', !total);
+  }
 }
 
 // ---------------------------------------------------------------- MAESTROS
@@ -288,62 +505,222 @@ const DEF = {
     {k:'superficie_ha',l:'Superficie (ha)',t:'number',d:4},{k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'}]},
   cultivos:{titulo:'Cultivos', campos:[{k:'nombre',l:'Cultivo',req:1},{k:'variedad',l:'Variedad'},{k:'notas',l:'Notas',t:'textarea'}]},
   tipos_faena:{titulo:'Tipos de faena', campos:[{k:'nombre',l:'Nombre',req:1}]},
-  trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},{k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
-    tarifa:{tabla:'tarifas_trabajador', fk:'trabajador_id', campo:'euros_hora', l:'€/hora'}},
+  trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},
+    {k:'tipo',l:'Tipo',t:'select',ops:[['individual','Individual'],['manijero','Manijero (cuadrilla)']]},
+    {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
+    tarifa:{tabla:'tarifas_trabajador', fk:'trabajador_id', valores:[{k:'euros_hora',l:'€/hora'},{k:'plus_dia',l:'Plus manijero €/día',solo:'manijero'}]}},
   maquinas:{titulo:'Maquinaria', campos:[{k:'nombre',l:'Nombre',req:1},{k:'tipo',l:'Tipo'},{k:'matricula',l:'Matrícula'},{k:'notas',l:'Notas',t:'textarea'}],
-    tarifa:{tabla:'tarifas_maquina', fk:'maquina_id', campo:'euros_hora', l:'€/hora'}},
+    tarifa:{tabla:'tarifas_maquina', fk:'maquina_id', valores:[{k:'euros_hora',l:'€/hora'}]}},
   productos:{titulo:'Productos', campos:[{k:'nombre',l:'Nombre comercial',req:1},
-    {k:'tipo',l:'Tipo',t:'select',ops:['Fitosanitario','Fertilizante','Semilla/Planta','Otro']},
-    {k:'unidad',l:'Unidad (L, kg, ud…)',req:1},{k:'registro',l:'Nº registro'},{k:'notas',l:'Notas',t:'textarea'}],
-    tarifa:{tabla:'precios_producto', fk:'producto_id', campo:'euros_unidad', l:'€/unidad'}},
+    {k:'tipo',l:'Tipo',t:'select',ops:[['Fitosanitario','Fitosanitario'],['Fertilizante','Fertilizante'],['Semilla/Planta','Semilla/Planta'],['Otro','Otro']]},
+    {k:'unidad',l:'Unidad (kg, L, ud…)',req:1},{k:'registro',l:'Nº registro'},{k:'notas',l:'Notas',t:'textarea'}],
+    tarifa:{tabla:'precios_producto', fk:'producto_id', valores:[{k:'euros_unidad',l:'€/unidad'}]}},
 };
+const TABLAS_BORRADO = [
+  {tabla:'faenas',titulo:'Registros de faena'},{tabla:'parcelas',titulo:'Parcelas'},{tabla:'cultivos',titulo:'Cultivos'},
+  {tabla:'tipos_faena',titulo:'Tipos de faena'},{tabla:'trabajadores',titulo:'Trabajadores'},
+  {tabla:'maquinas',titulo:'Maquinaria'},{tabla:'productos',titulo:'Productos'},{tabla:'campanas',titulo:'Campañas'}];
+// Columnas de cada informe (para configurar su ancho en Maestros → Anchos de informes)
+const INFORMES = {
+  pago:{titulo:'Pago semanal (folio vertical)', papel:190, cols:[['trabajador','Trabajador'],['total','Total €'],['horas','Horas'],
+    ['d0','Sábado'],['d1','Domingo'],['d2','Lunes'],['d3','Martes'],['d4','Miércoles'],['d5','Jueves'],['d6','Viernes']]},
+  semtrab:{titulo:'Semanal por trabajador (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['registrado','Registrado por'],['verificado','Verificado'],
+    ['parcela','Parcela'],['faena','Faena'],['ntrab','Nº trab.'],['hini','H. inicio'],['hfin','H. fin'],['horas','Horas'],['maquinaria','Maquinaria'],
+    ['producto','Producto'],['kilos','Kilos / cant.'],['salario','Salario'],['observaciones','Observaciones']]},
+  costes:{titulo:'Informes de costes (folio apaisado)', papel:277, cols:[['grupo','Agrupación (parcela, cultivo…)'],['registros','Registros'],['horas','Horas'],
+    ['horas_persona','Horas-persona'],['horas_maquina','Horas máquina'],['salario','Salarios'],['coste_maquina','Maquinaria'],
+    ['coste_productos','Productos'],['coste_total','Total'],['ha','Superficie ha (solo por parcela)'],['eha','€/ha (solo por parcela)']]},
+  cuaderno:{titulo:'Cuaderno de productos (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['parcela','Parcela'],['cultivo','Cultivo'],
+    ['tipo_faena','Faena'],['producto','Producto'],['tipo_producto','Tipo'],['registro','Nº registro'],['cantidad','Cantidad'],['unidad','Ud.'],['coste','Coste']]},
+};
+INFORMES.detalle = {titulo:'Registros con filtros (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['trabajador','Trabajador'],['personas','Nº pers.'],
+  ['parcela','Parcela'],['cultivo','Cultivo'],['tipo_faena','Faena'],['campana','Campaña'],['hini','Inicio'],['hfin','Fin'],['horas','Horas'],
+  ['horas_persona','Horas-persona'],['maquina','Maquinaria'],['productos','Productos'],['cantidades','Cantidad'],['salario','Salario'],
+  ['coste_maquina','Maquinaria €'],['coste_productos','Productos €'],['coste_total','Total €'],['estado','Estado']]};
+INFORMES.campanas = {titulo:'Costes por campaña (folio apaisado)', papel:277, cols:[['parcela','Parcela'],['cultivo','Cultivo / variedad'],['campana','Nº campaña'],
+  ['inicio','Inicio'],['fin','Fin'],['registros','Registros'],['horas_persona','Horas-persona'],['horas_maquina','Horas máquina'],['salario','Salarios'],
+  ['coste_maquina','Maquinaria'],['coste_productos','Productos'],['coste_total','Total'],['ha','Superficie ha'],['eha','€/ha']]};
+const anchoCol = (inf,k) => Number((M.anchos_columnas||[]).find(a=>a.informe===inf && a.columna===k)?.ancho_mm) || null;
+// Abre una tabla aplicando los anchos configurados (en mm)
+function tablaIni(inf, keys){
+  const w=keys.map(k=>anchoCol(inf,k));
+  if(!w.some(Boolean)) return '<table>';
+  const todos=w.every(Boolean), suma=w.reduce((s,x)=>s+(x||0),0);
+  return `<table class="fija" style="width:${todos?suma+'mm':'100%'}"><colgroup>${w.map(x=>`<col${x?` style="width:${x}mm"`:''}>`).join('')}</colgroup>`;
+}
 const nomCultivo = c => c ? c.nombre + (c.variedad ? ' · '+c.variedad : '') : '';
+const nombreDe = (t,id) => { const r=(M[t]||[]).find(x=>x.id==id); return r ? (t==='cultivos'?nomCultivo(r):r.nombre) : ''; };
 
 async function cargarMaestros(){
-  await Promise.all(Object.keys(DEF).map(async t=>{
-    M[t] = await todo(()=>sb.from(t).select('*').order('nombre'));
+  const tablas = [...Object.keys(DEF), 'peonadas', 'campanas'];
+  M.anchos_columnas = await todo(()=>sb.from('anchos_columnas').select('*').order('informe'));
+  await Promise.all(tablas.map(async t=>{
+    const ord = {peonadas:'desde', campanas:'fecha_inicio'}[t] || 'nombre';
+    M[t] = await todo(()=>sb.from(t).select('*').order(ord, ord==='nombre'?{}:{ascending:false}));
   }));
-  if(esAdmin){
+  if(esStaff){
     for(const t of Object.keys(DEF)) if(DEF[t].tarifa){
       const tf=DEF[t].tarifa; M[tf.tabla] = await todo(()=>sb.from(tf.tabla).select('*').order('desde',{ascending:false}));
     }
   }
   rellenarSelects();
 }
-function opciones(t, todos, vacio){
-  const nom = t==='cultivos' ? nomCultivo : r=>r.nombre;
+function opciones(t, todos, vacio, filtro=()=>true){
   return (vacio!==undefined?`<option value="">${vacio}</option>`:'') +
-    M[t].filter(r=>todos||r.activo).map(r=>`<option value="${r.id}">${esc(nom(r))}</option>`).join('');
+    M[t].filter(r=>(todos||r.activo) && filtro(r)).map(r=>`<option value="${r.id}">${esc(t==='cultivos'?nomCultivo(r):r.nombre)}</option>`).join('');
 }
 function rellenarSelects(){
   $('ffParcela').innerHTML=opciones('parcelas',true,'Todas'); $('fiParcela').innerHTML=opciones('parcelas',true,'Todas');
-  $('ffCultivo').innerHTML=opciones('cultivos',true,'Todos'); $('fiCultivo').innerHTML=opciones('cultivos',true,'Todos');
-  $('ffTipo').innerHTML=opciones('tipos_faena',true,'Todas');
+  $('fiCultivo').innerHTML=opciones('cultivos',true,'Todos');
+  $('ffTrab').innerHTML=opciones('trabajadores',true,'Todos');
+  for(const id of ['rvTrab','dtTrab','fiTrab']) $(id).innerHTML=opciones('trabajadores',true,'Todos');
+  for(const id of ['rvParcela','dtParcela','cpParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
+  for(const id of ['dtCultivo','cpCultivo']) $(id).innerHTML=opciones('cultivos',true,'Todos');
+  $('dtTipo').innerHTML=opciones('tipos_faena',true,'Todas');
+  const v=$('stTrab').value; $('stTrab').innerHTML=opciones('trabajadores',true); if(v) $('stTrab').value=v;
 }
-// tarifa vigente (solo informativa en pantalla; el coste real lo calcula la base de datos)
-function tarifaVigente(tabla, fk, id, fecha){
-  const l=(M[tabla]||[]).filter(r=>r[fk]==id && r.desde<=fecha).sort((a,b)=>b.desde.localeCompare(a.desde));
-  return l[0];
+function vigente(lista, fk, id, fecha){
+  return (lista||[]).filter(r=>(fk?r[fk]==id:true) && r.desde<=fecha).sort((a,b)=>b.desde.localeCompare(a.desde))[0];
 }
+const peonadaHoras = fecha => Number(vigente(M.peonadas,null,null,fecha)?.horas || 0);
 
 let maestroActual='parcelas', maestroEdit=null;
 function pintarSubMaestros(){
-  $('subMaestros').innerHTML = Object.entries(DEF).map(([k,d])=>
-    `<button class="${k===maestroActual?'on':''}" onclick="maestroActual='${k}';pintarSubMaestros()">${d.titulo}</button>`).join('');
+  $('subMaestros').innerHTML = [...Object.entries(DEF).map(([k,d])=>[k,d.titulo]), ['campanas','Campañas'], ['peonadas','Peonada'], ['anchos','Anchos de informes']].map(([k,t])=>
+    `<button class="${k===maestroActual?'on':''}" onclick="maestroActual='${k}';pintarSubMaestros()">${t}</button>`).join('');
   pintarMaestro();
 }
 function pintarMaestro(){
+  $('mBarra').classList.toggle('oculto', ['peonadas','anchos','campanas'].includes(maestroActual));
+  if(maestroActual==='peonadas') return pintarPeonadas();
+  if(maestroActual==='campanas') return pintarCampanas();
+  if(maestroActual==='anchos') return pintarAnchos();
   const d=DEF[maestroActual], q=$('mBuscar').value.toLowerCase(), inact=$('mInactivos').checked;
   const filas = M[maestroActual].filter(r=>(inact||r.activo) && JSON.stringify(r).toLowerCase().includes(q));
   const cols = d.campos.filter(c=>c.t!=='textarea');
-  let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${d.tarifa?`<th class="n">${d.tarifa.l} actual</th>`:''}<th></th></tr>`;
+  const val = (c,r)=> c.t==='number'&&r[c.k]!=null ? num(r[c.k],c.d) : c.t==='select' ? esc((c.ops.find(o=>o[0]===r[c.k])||[,r[c.k]])[1]) : esc(r[c.k]);
+  let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${d.tarifa?`<th class="n">Tarifa actual</th>`:''}<th></th></tr>`;
   for(const r of filas){
-    const tv = d.tarifa ? tarifaVigente(d.tarifa.tabla,d.tarifa.fk,r.id,hoy()) : null;
-    h += `<tr class="${r.activo?'':'inactivo'}">${cols.map(c=>`<td${c.t==='number'?' class="n"':''}>${c.t==='number'&&r[c.k]!=null?num(r[c.k],c.d):esc(r[c.k])}</td>`).join('')}
-      ${d.tarifa?`<td class="n">${tv?num(tv[d.tarifa.campo],4)+' €':'<span class="aviso">sin tarifa</span>'}</td>`:''}
-      <td><button class="btn sec mini" onclick="editarMaestro(${r.id})">Editar</button></td></tr>`;
+    let tv='';
+    if(d.tarifa){
+      const t=vigente(M[d.tarifa.tabla], d.tarifa.fk, r.id, hoy());
+      tv = t ? d.tarifa.valores.filter(v=>!v.solo||v.solo===r.tipo).map(v=>t[v.k]!=null?`${num(t[v.k],4)} ${v.l}`:'').filter(Boolean).join('<br>')
+             : '<span class="aviso">sin tarifa</span>';
+    }
+    h += `<tr class="${r.activo?'':'inactivo'}">${cols.map(c=>`<td${c.t==='number'?' class="n"':''}>${val(c,r)}</td>`).join('')}
+      ${d.tarifa?`<td class="n">${tv}</td>`:''}
+      <td>${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}<button class="btn sec mini" onclick="editarMaestro(${r.id})">Editar</button></td></tr>`;
   }
   $('listaMaestro').innerHTML = h + '</table>' + (filas.length?'':'<p style="padding:10px">Sin registros.</p>');
+}
+function pintarPeonadas(){
+  $('listaMaestro').innerHTML = `<div style="padding:12px">
+    <p style="margin-top:0">Duración de la peonada (igual para todos los trabajadores). Al marcar “Peonada” en un registro, la hora de fin = inicio + esta duración.</p>
+    <table><tr><th>Vigente desde</th><th class="n">Horas</th><th></th></tr>
+    ${M.peonadas.map(p=>`<tr><td>${fechaES(p.desde)}</td><td class="n">${hh(p.horas)} h (${hora(minAHora(Math.round(p.horas*60)))})</td>
+      <td>${esAdmin?`<button class="x" title="Borrar" onclick="borrarPeonada(${p.id})">×</button>`:''}</td></tr>`).join('')}</table>
+    <div class="fila" style="margin-top:10px"><label>Vigente desde<input type="date" id="pnDesde" value="${hoy()}"></label>
+    <label>Horas (ej. 6,5)<input type="number" step="0.25" min="0.25" max="23.75" inputmode="decimal" id="pnHoras"></label>
+    <button class="btn" onclick="addPeonada()">Añadir</button></div>
+    <p class="aviso">Los registros con peonada de esa fecha en adelante se recalculan.</p></div>`;
+}
+// ---- Campañas
+let campEdit=null, campFiltro='';
+const nomCampana = c => c ? `${nombreDe('cultivos',c.cultivo_id)} nº ${c.numero}` : '';
+function pintarCampanas(){
+  const lista=M.campanas.filter(c=>!campFiltro || c.parcela_id==campFiltro)
+    .sort((a,b)=>nombreDe('parcelas',a.parcela_id).localeCompare(nombreDe('parcelas',b.parcela_id),'es') || b.fecha_inicio.localeCompare(a.fecha_inicio));
+  const c=campEdit||{};
+  $('listaMaestro').innerHTML = `<div style="padding:12px">
+    <p style="margin-top:0">Cada campaña termina el último día de recolección. Todos los registros de la parcela entre la fecha de inicio y la de fin cuentan para la campaña.
+      Deja la fecha de fin vacía mientras la campaña está en curso, y el nº vacío para que se ponga automáticamente.</p>
+    <div class="fila" style="margin-bottom:10px"><label style="max-width:300px">Ver parcela<select onchange="campFiltro=this.value;pintarCampanas()">
+      <option value="">Todas</option>${M.parcelas.map(p=>`<option value="${p.id}" ${p.id==campFiltro?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></label></div>
+    <table><tr><th>Parcela</th><th>Cultivo / variedad</th><th class="n">Nº</th><th>Inicio</th><th>Fin</th><th>Notas</th><th></th></tr>
+    ${lista.map(x=>`<tr><td>${esc(nombreDe('parcelas',x.parcela_id))}</td><td>${esc(nombreDe('cultivos',x.cultivo_id))}</td><td class="n">${x.numero}</td>
+      <td>${fechaES(x.fecha_inicio)}</td><td>${x.fecha_fin?fechaES(x.fecha_fin):'<span class="etq pend">en curso</span>'}</td><td>${esc(x.notas)}</td>
+      <td style="white-space:nowrap">${x.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}<button class="btn sec mini" onclick="campEdit=M.campanas.find(z=>z.id===${x.id});pintarCampanas()">Editar</button></td></tr>`).join('')
+      || '<tr><td colspan="7">Sin campañas</td></tr>'}</table>
+    <div class="card" style="margin-top:12px"><b>${campEdit?'Editar campaña':'Nueva campaña'}</b>
+      <div class="fila"><label>Parcela<select id="caParcela">${opciones('parcelas',!!campEdit,'— parcela —')}</select></label>
+        <label>Cultivo / variedad<select id="caCultivo">${opciones('cultivos',!!campEdit,'— cultivo —')}</select></label>
+        <label style="flex:0 1 90px">Nº<input type="number" min="1" step="1" id="caNumero" value="${c.numero??''}" placeholder="auto"></label></div>
+      <div class="fila"><label>Inicio<input type="date" id="caInicio" value="${c.fecha_inicio??''}"></label>
+        <label>Fin (último día de recolección)<input type="date" id="caFin" value="${c.fecha_fin??''}"></label>
+        <label style="flex:2 1 200px">Notas<input id="caNotas" value="${esc(c.notas)}"></label></div>
+      ${campEdit?`<label class="chk"><input type="checkbox" id="caBorrar" ${c.borrar_solicitado?'checked':''}>Solicitar borrado al administrador</label>`:''}
+      <div class="pie">${campEdit&&esAdmin?'<button class="btn peligro" onclick="borrarCampana()">Borrar</button>':''}
+        ${campEdit?'<button class="btn sec" onclick="campEdit=null;pintarCampanas()">Cancelar</button>':''}
+        <button class="btn" onclick="guardarCampana()">Guardar campaña</button></div></div></div>`;
+  if(campEdit){ $('caParcela').value=c.parcela_id; $('caCultivo').value=c.cultivo_id; }
+}
+async function guardarCampana(){
+  const fila={parcela_id:Number($('caParcela').value)||null, cultivo_id:Number($('caCultivo').value)||null,
+    numero:$('caNumero').value?Number($('caNumero').value):null, fecha_inicio:$('caInicio').value||null,
+    fecha_fin:$('caFin').value||null, notas:$('caNotas').value.trim()||null};
+  if($('caBorrar')) fila.borrar_solicitado=$('caBorrar').checked;
+  if(!fila.parcela_id || !fila.cultivo_id || !fila.fecha_inicio) return toast('Parcela, cultivo y fecha de inicio son obligatorios', true);
+  const q = campEdit ? sb.from('campanas').update(fila).eq('id',campEdit.id) : sb.from('campanas').insert(fila);
+  const {error}=await q; if(error) return fallo(error.code==='23505'?{message:'Ya existe ese nº de campaña para esa parcela y cultivo'}:error);
+  M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
+  campEdit=null; pintarCampanas(); toast('Campaña guardada'); contadores();
+}
+async function borrarCampana(){
+  if(!campEdit || !confirm('¿Borrar esta campaña? Los registros no se borran, solo quedan sin campaña.')) return;
+  const {error}=await sb.from('campanas').delete().eq('id',campEdit.id); if(error) return fallo(error);
+  M.campanas=M.campanas.filter(c=>c.id!==campEdit.id); campEdit=null; pintarCampanas(); toast('Campaña borrada');
+}
+
+let anchoInf='pago';
+function pintarAnchos(){
+  const inf=INFORMES[anchoInf];
+  $('listaMaestro').innerHTML = `<div style="padding:12px">
+    <p style="margin-top:0">Ancho de cada columna en <b>milímetros</b>. Déjalo vacío para que se ajuste automáticamente. Se aplica en pantalla y al imprimir, para todos los usuarios.</p>
+    <label style="max-width:420px">Informe<select id="anInf" onchange="anchoInf=this.value;pintarAnchos()">
+      ${Object.entries(INFORMES).map(([k,v])=>`<option value="${k}" ${k===anchoInf?'selected':''}>${v.titulo}</option>`).join('')}</select></label>
+    <table class="anchos" style="margin-top:10px;max-width:520px"><tr><th>Columna</th><th>Ancho (mm)</th></tr>
+    ${inf.cols.map(([k,l])=>`<tr><td>${esc(l)}</td><td><input type="number" min="1" max="300" step="0.5" inputmode="decimal" id="an_${k}" value="${anchoCol(anchoInf,k)??''}" oninput="sumaAnchos()"></td></tr>`).join('')}
+    </table>
+    <p id="anSuma" class="aviso"></p>
+    <div class="fila"><button class="btn" onclick="guardarAnchos()">Guardar anchos</button>
+    <button class="btn sec" onclick="restablecerAnchos()">Restablecer (todo automático)</button></div></div>`;
+  sumaAnchos();
+}
+function sumaAnchos(){
+  const inf=INFORMES[anchoInf];
+  const v=inf.cols.map(([k])=>Number($('an_'+k).value)||0), suma=v.reduce((s,x)=>s+x,0);
+  $('anSuma').innerHTML = `Suma de anchos indicados: <b>${num(suma,1)} mm</b> · espacio útil del papel: ${inf.papel} mm`
+    + (suma>inf.papel?' · ⚠ <b>no cabe en el papel</b>, reduce algún ancho':'')
+    + (anchoInf==='costes'?'<br>Las columnas “Superficie” y “€/ha” solo aparecen al agrupar por parcela.':'');
+}
+async function guardarAnchos(){
+  const inf=INFORMES[anchoInf], poner=[], quitar=[];
+  for(const [k,l] of inf.cols){
+    const x=$('an_'+k).value.trim();
+    if(x==='') quitar.push(k);
+    else if(!(Number(x)>0 && Number(x)<=300)) return toast(`Ancho no válido en “${l}” (entre 1 y 300 mm)`, true);
+    else poner.push({informe:anchoInf, columna:k, ancho_mm:Number(x)});
+  }
+  if(poner.length){ const {error}=await sb.from('anchos_columnas').upsert(poner,{onConflict:'informe,columna'}); if(error) return fallo(error); }
+  if(quitar.length){ const {error}=await sb.from('anchos_columnas').delete().eq('informe',anchoInf).in('columna',quitar); if(error) return fallo(error); }
+  M.anchos_columnas = await todo(()=>sb.from('anchos_columnas').select('*').order('informe'));
+  toast('Anchos guardados'); pintarAnchos();
+}
+async function restablecerAnchos(){
+  if(!confirm('¿Quitar todos los anchos de este informe?')) return;
+  const {error}=await sb.from('anchos_columnas').delete().eq('informe',anchoInf); if(error) return fallo(error);
+  M.anchos_columnas=M.anchos_columnas.filter(a=>a.informe!==anchoInf); toast('Anchos restablecidos'); pintarAnchos();
+}
+async function addPeonada(){
+  const h=Number($('pnHoras').value), d=$('pnDesde').value;
+  if(!d || !(h>0 && h<24)) return toast('Indica fecha y horas válidas', true);
+  const {error}=await sb.from('peonadas').upsert({desde:d,horas:h},{onConflict:'desde'}); if(error) return fallo(error);
+  M.peonadas=await todo(()=>sb.from('peonadas').select('*').order('desde',{ascending:false})); pintarPeonadas(); toast('Peonada guardada');
+}
+async function borrarPeonada(id){
+  if(!confirm('¿Borrar esta duración de peonada?')) return;
+  const {error}=await sb.from('peonadas').delete().eq('id',id); if(error) return fallo(error);
+  M.peonadas=M.peonadas.filter(p=>p.id!==id); pintarPeonadas();
 }
 function editarMaestro(id){
   const d=DEF[maestroActual]; maestroEdit = id ? M[maestroActual].find(r=>r.id===id) : null;
@@ -352,9 +729,11 @@ function editarMaestro(id){
   $('dmCampos').innerHTML = d.campos.map(c=>{
     const v = r[c.k] ?? '';
     if(c.t==='textarea') return `<label>${c.l}<textarea id="dm_${c.k}">${esc(v)}</textarea></label>`;
-    if(c.t==='select') return `<label>${c.l}<select id="dm_${c.k}">${c.ops.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}</select></label>`;
+    if(c.t==='select') return `<label>${c.l}<select id="dm_${c.k}">${c.ops.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}</select></label>`;
     return `<label>${c.l}<input id="dm_${c.k}" ${c.t==='number'?'type="number" step="any" inputmode="decimal"':''} value="${esc(v)}" ${c.req?'required':''}></label>`;
-  }).join('') + `<label style="margin-top:8px"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`;
+  }).join('') + `<label class="chk"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`
+    + (id?`<label class="chk"><input type="checkbox" id="dm_borrar" ${r.borrar_solicitado?'checked':''}>Solicitar borrado al administrador</label>`:'');
+  $('dmBorrar').classList.toggle('oculto', !(esAdmin && id));
   pintarTarifas();
   $('dMaestro').showModal();
 }
@@ -362,193 +741,370 @@ function pintarTarifas(){
   const d=DEF[maestroActual];
   if(!d.tarifa || !maestroEdit){ $('dmTarifas').innerHTML = d.tarifa?'<p class="aviso">Guarda primero para añadir tarifas.</p>':''; return; }
   const tf=d.tarifa, lista=M[tf.tabla].filter(t=>t[tf.fk]===maestroEdit.id);
-  $('dmTarifas').innerHTML = `<h3 style="font-size:15px;color:var(--verde)">Histórico de ${tf.l}</h3>
-    <table>${lista.map(t=>`<tr><td>Desde ${fechaES(t.desde)}</td><td class="n">${num(t[tf.campo],4)} €</td>
-      <td><button class="x" title="Borrar" onclick="borrarTarifa(${t.id})">×</button></td></tr>`).join('') || '<tr><td>Sin tarifas</td></tr>'}</table>
+  const vals=tf.valores.filter(v=>!v.solo || v.solo===maestroEdit.tipo);
+  const act=lista[0]||{};
+  $('dmTarifas').innerHTML = `<h3 style="font-size:15px;color:var(--verde)">Histórico de tarifas</h3>
+    <table><tr><th>Desde</th>${vals.map(v=>`<th class="n">${v.l}</th>`).join('')}<th></th></tr>
+    ${lista.map(t=>`<tr><td>${fechaES(t.desde)}</td>${vals.map(v=>`<td class="n">${t[v.k]!=null?num(t[v.k],4)+' €':'—'}</td>`).join('')}
+      <td>${esAdmin?`<button class="x" title="Borrar" onclick="borrarTarifa(${t.id})">×</button>`:''}</td></tr>`).join('') || `<tr><td colspan="${vals.length+2}">Sin tarifas</td></tr>`}</table>
     <div class="fila" style="margin-top:8px"><label>Vigente desde<input type="date" id="tfDesde" value="${hoy()}"></label>
-    <label>${tf.l}<input type="number" step="0.0001" min="0" inputmode="decimal" id="tfValor"></label>
+    ${vals.map(v=>`<label>${v.l}<input type="number" step="0.0001" min="0" inputmode="decimal" id="tf_${v.k}" value="${act[v.k]??''}"></label>`).join('')}
     <button type="button" class="btn sec" onclick="addTarifa()">Añadir</button></div>
-    <p class="aviso">Las faenas con fecha igual o posterior se recalculan con la nueva tarifa; las anteriores conservan su coste.</p>`;
+    <p class="aviso">Los registros con fecha igual o posterior se recalculan; los anteriores conservan su coste.</p>`;
 }
 async function addTarifa(){
-  const tf=DEF[maestroActual].tarifa, v=$('tfValor').value, f=$('tfDesde').value;
-  if(v===''||!f) return toast('Indica fecha y valor', true);
-  const {error}=await sb.from(tf.tabla).upsert({[tf.fk]:maestroEdit.id, desde:f, [tf.campo]:Number(v)},{onConflict:tf.fk+',desde'});
+  const tf=DEF[maestroActual].tarifa, f=$('tfDesde').value;
+  const vals=tf.valores.filter(v=>!v.solo || v.solo===maestroEdit.tipo);
+  const fila={[tf.fk]:maestroEdit.id, desde:f};
+  for(const v of vals){ const x=$('tf_'+v.k).value; fila[v.k]= x===''?null:Number(x); }
+  if(!f || fila[vals[0].k]==null) return toast('Indica fecha y '+vals[0].l, true);
+  const {error}=await sb.from(tf.tabla).upsert(fila,{onConflict:tf.fk+',desde'});
   if(error) return fallo(error);
   M[tf.tabla] = await todo(()=>sb.from(tf.tabla).select('*').order('desde',{ascending:false}));
   pintarTarifas(); pintarMaestro(); toast('Tarifa guardada');
 }
 async function borrarTarifa(id){
-  if(!confirm('¿Borrar esta tarifa? Se recalcularán las faenas afectadas.')) return;
+  if(!confirm('¿Borrar esta tarifa? Se recalcularán los registros afectados.')) return;
   const tf=DEF[maestroActual].tarifa;
-  const {error}=await sb.from(tf.tabla).delete().eq('id',id);
-  if(error) return fallo(error);
+  const {error}=await sb.from(tf.tabla).delete().eq('id',id); if(error) return fallo(error);
   M[tf.tabla]=M[tf.tabla].filter(t=>t.id!==id); pintarTarifas(); pintarMaestro();
 }
 async function guardarMaestro(){
   const d=DEF[maestroActual], fila={activo:$('dm_activo').checked};
+  if($('dm_borrar')) fila.borrar_solicitado=$('dm_borrar').checked;
   for(const c of d.campos){
-    let v=$('dm_'+c.k).value.trim();
+    const v=$('dm_'+c.k).value.trim();
     if(c.req && !v) return toast('Falta: '+c.l, true);
     fila[c.k] = v==='' ? null : (c.t==='number' ? Number(v) : v);
   }
   const q = maestroEdit ? sb.from(maestroActual).update(fila).eq('id',maestroEdit.id) : sb.from(maestroActual).insert(fila);
   const {data,error} = await q.select().single();
-  if(error) return fallo(error.code==='23505'?{message:'Ya existe un registro con ese nombre'}:error);
+  if(error) return fallo(error);
   const lista=M[maestroActual]; const i=lista.findIndex(r=>r.id===data.id);
   if(i>=0) lista[i]=data; else lista.push(data);
   lista.sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-  rellenarSelects(); pintarMaestro(); toast('Guardado');
-  if(!maestroEdit && d.tarifa){ maestroEdit=data; pintarTarifas(); } else $('dMaestro').close();
+  rellenarSelects(); pintarMaestro(); toast('Guardado'); contadores();
+  if(!maestroEdit && d.tarifa){ maestroEdit=data; editarMaestro(data.id); } else $('dMaestro').close();
+}
+async function borrarMaestro(){
+  if(!maestroEdit || !confirm('¿Borrar definitivamente este registro?')) return;
+  const {error}=await sb.from(maestroActual).delete().eq('id',maestroEdit.id); if(error) return fallo(error);
+  M[maestroActual]=M[maestroActual].filter(r=>r.id!==maestroEdit.id);
+  $('dMaestro').close(); rellenarSelects(); pintarMaestro(); toast('Borrado'); contadores();
+}
+
+// ---------------------------------------------------------------- HORAS
+const aMin = t => { if(!t) return null; const [h,m]=t.split(':').map(Number); return h*60+m; };
+const minAHora = m => { m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+function duracion(ini, fin){ // en minutos; si fin < inicio termina al día siguiente
+  const a=aMin(ini), b=aMin(fin); if(a==null||b==null) return null;
+  let d=b-a; if(d<0) d+=1440; return d;
 }
 
 // ---------------------------------------------------------------- FAENAS
-let pagina=0; const TAM=50;
-async function cargarFaenas(reset){
-  if(reset) pagina=0;
-  let q = sb.from('v_faenas').select('*').order('fecha',{ascending:false}).order('id',{ascending:false});
+let pagina=0; const TAM=50; let filasFaenas=[];
+function aplicarFiltros(q){
   if($('ffDesde').value) q=q.gte('fecha',$('ffDesde').value);
   if($('ffHasta').value) q=q.lte('fecha',$('ffHasta').value);
+  if(esStaff && $('ffTrab').value) q=q.eq('trabajador_id',$('ffTrab').value);
   if($('ffParcela').value) q=q.eq('parcela_id',$('ffParcela').value);
-  if($('ffCultivo').value) q=q.eq('cultivo_id',$('ffCultivo').value);
-  if($('ffTipo').value) q=q.eq('tipo_faena_id',$('ffTipo').value);
+  const e=$('ffEstado').value;
+  if(e==='pend') q=q.eq('validada',false); if(e==='ok') q=q.eq('validada',true); if(e==='borrar') q=q.eq('borrar_solicitado',true);
+  return q;
+}
+async function cargarFaenas(reset){
+  if(reset){ pagina=0; filasFaenas=[]; }
+  const q = aplicarFiltros(sb.from('v_registros').select('*'))
+    .order('fecha',{ascending:false}).order('hora_inicio',{ascending:false}).order('id',{ascending:false});
   const {data,error} = await q.range(pagina*TAM, pagina*TAM+TAM-1);
   if(error) return fallo(error);
-  const html = data.map(f=>`<div class="card faena" onclick="abrirFaena(${f.id})">
-    <div class="cab"><span><b>${fechaES(f.fecha)}</b> · <span class="tipo">${esc(f.tipo_faena)}</span></span>
-      ${esAdmin?`<span class="coste">${eur(f.coste_total)}</span>`:''}</div>
-    <div>${esc(f.parcela)}${f.cultivo?' · '+esc(f.cultivo):''}${f.superficie_ha?' · '+num(f.superficie_ha,4)+' ha':''}</div>
-    <div class="meta">${f.trabajadores?'👷 '+esc(f.trabajadores)+' ('+num(f.horas_trabajo)+' h)':''}
-      ${f.maquinas?' · 🚜 '+esc(f.maquinas):''}${f.productos?' · 🧪 '+esc(f.productos):''}</div>
-    ${esAdmin&&f.lineas_sin_tarifa>0?'<div class="aviso">⚠ Hay líneas sin tarifa: el coste está incompleto</div>':''}
-    ${f.observaciones?`<div class="meta">${esc(f.observaciones)}</div>`:''}</div>`).join('');
-  if(reset) $('listaFaenas').innerHTML = html || '<div class="card">No hay faenas con estos filtros.</div>';
+  filasFaenas.push(...data);
+  const html = data.map(tarjeta).join('');
+  if(reset) $('listaFaenas').innerHTML = html || '<div class="card">No hay registros con estos filtros.</div>';
   else $('listaFaenas').insertAdjacentHTML('beforeend', html);
   $('btnMas').classList.toggle('oculto', data.length<TAM);
   pagina++;
   if(reset) resumenFaenas();
 }
+function tarjeta(f){
+  const sigDia = aMin(f.hora_fin) <= aMin(f.hora_inicio);
+  return `<div class="card reg" id="reg_${f.id}">
+    ${esStaff?`<input type="checkbox" class="selreg" value="${f.id}" ${f.validada?'disabled':''} title="Seleccionar">`:''}
+    <div class="cuerpo-reg" onclick="abrirFaena(${f.id})">
+    <div class="cab"><span><b>${fechaES(f.fecha)}</b> · <span class="tipo">${esc(f.tipo_faena)}</span></span>
+      ${esStaff?`<span class="coste">${eur(f.salario)}</span>`:''}</div>
+    <div>👷 <b>${esc(f.trabajador)}</b>${f.tipo_trabajador==='manijero'?` · cuadrilla de ${f.personas}`:''}
+      · ${hora(f.hora_inicio)}–${hora(f.hora_fin)}${sigDia?' (+1 día)':''} · <b>${hh(f.horas)} h</b>${f.peonada?' · peonada':''}</div>
+    <div class="meta">${esc(f.parcela)}${f.cultivo?' · '+esc(f.cultivo):''}${f.maquina?' · 🚜 '+esc(f.maquina):''}
+      ${f.productos?' · 🧪 '+esc(f.productos.replace(/\n/g,', ')):''}</div>
+    <div style="margin-top:6px">${f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>'}
+      ${f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':''}
+      ${esStaff&&f.lineas_sin_tarifa>0?'<span class="aviso">⚠ falta alguna tarifa</span>':''}
+      ${esStaff&&f.creado_por_nombre?`<span class="meta"> · registró ${esc(f.creado_por_nombre)}</span>`:''}</div>
+    ${f.observaciones?`<div class="meta">${esc(f.observaciones)}</div>`:''}</div>
+    ${esStaff&&!f.validada?`<button class="btn mini" onclick="validar([${f.id}])">✓ Validar</button>`:''}</div>`;
+}
 async function resumenFaenas(){
-  let q=()=>{ let x=sb.from('v_faenas').select('horas_trabajo,coste_total');
-    if($('ffDesde').value) x=x.gte('fecha',$('ffDesde').value);
-    if($('ffHasta').value) x=x.lte('fecha',$('ffHasta').value);
-    if($('ffParcela').value) x=x.eq('parcela_id',$('ffParcela').value);
-    if($('ffCultivo').value) x=x.eq('cultivo_id',$('ffCultivo').value);
-    if($('ffTipo').value) x=x.eq('tipo_faena_id',$('ffTipo').value);
-    return x; };
   try{
-    const d=await todo(q);
-    const h=d.reduce((s,f)=>s+Number(f.horas_trabajo),0), c=d.reduce((s,f)=>s+Number(f.coste_total),0);
-    $('kpiFaenas').innerHTML = `<div class="kpi"><b>${d.length}</b><span>faenas</span></div>
-      <div class="kpi"><b>${num(h)}</b><span>horas de trabajo</span></div>
-      ${esAdmin?`<div class="kpi"><b>${eur(c)}</b><span>coste total</span></div>`:''}`;
+    const d=await todo(()=>aplicarFiltros(sb.from('v_registros').select('horas,salario,validada')));
+    const h=d.reduce((s,f)=>s+Number(f.horas),0), c=d.filter(f=>f.validada).reduce((s,f)=>s+Number(f.salario),0);
+    const p=d.filter(f=>!f.validada).length;
+    $('kpiFaenas').innerHTML = `<div class="kpi"><b>${d.length}</b><span>registros</span></div>
+      <div class="kpi"><b>${hh(h)}</b><span>horas</span></div>
+      <div class="kpi"><b>${p}</b><span>pendientes de validar</span></div>
+      ${esStaff?`<div class="kpi"><b>${eur(c)}</b><span>salarios validados</span></div>`:''}`;
   }catch(e){ fallo(e); }
+}
+function selPendientes(){ document.querySelectorAll('.selreg:not(:disabled)').forEach(c=>c.checked=true); }
+function validarSeleccion(){
+  const ids=[...document.querySelectorAll('.selreg:checked')].map(c=>Number(c.value));
+  if(!ids.length) return toast('Selecciona algún registro pendiente', true);
+  validar(ids);
+}
+async function validar(ids){
+  const {error}=await sb.from('faenas').update({validada:true}).in('id',ids);
+  if(error) return fallo(error);
+  toast(ids.length>1?`${ids.length} registros validados`:'Registro validado'); refrescarTrasFaena();
 }
 
 let faenaEdit=null;
-const LN = {
-  trab:{cont:'lnTrab', maestro:'trabajadores', fk:'trabajador_id', cant:'horas', u:()=> 'h'},
-  maq:{cont:'lnMaq', maestro:'maquinas', fk:'maquina_id', cant:'horas', u:()=> 'h'},
-  prod:{cont:'lnProd', maestro:'productos', fk:'producto_id', cant:'cantidad', u:id=> (M.productos.find(p=>p.id==id)||{}).unidad||''},
-};
-function addLinea(tipo, fila={}){
-  const c=LN[tipo], div=document.createElement('div'); div.className='linea';
-  // incluir el elemento aunque esté inactivo si ya estaba en la faena
-  const ops = M[c.maestro].filter(r=>r.activo || r.id===fila[c.fk])
-    .map(r=>`<option value="${r.id}" ${r.id===fila[c.fk]?'selected':''}>${esc(r.nombre)}</option>`).join('');
-  div.innerHTML = `<select required><option value="">— elegir —</option>${ops}</select>
-    <input type="number" step="${tipo==='prod'?'0.001':'0.25'}" min="0" inputmode="decimal" placeholder="${c.cant}" value="${fila[c.cant]??''}">
-    <span class="u">${esc(c.u(fila[c.fk]))}</span><button type="button" class="x" title="Quitar">×</button>`;
-  div.querySelector('select').onchange = e=>{ div.querySelector('.u').textContent=c.u(e.target.value); estimarCoste(); };
-  div.querySelector('input').oninput = estimarCoste;
-  div.querySelector('.x').onclick = ()=>{ div.remove(); estimarCoste(); };
-  $(c.cont).appendChild(div);
+function trabajadorSel(){ return M.trabajadores.find(t=>t.id==$('dfTrab').value); }
+function addProducto(fila={}){
+  const div=document.createElement('div'); div.className='linea';
+  const ops = M.productos.filter(r=>r.activo || r.id===fila.producto_id)
+    .map(r=>`<option value="${r.id}" ${r.id===fila.producto_id?'selected':''}>${esc(r.nombre)}</option>`).join('');
+  const u = id => (M.productos.find(p=>p.id==id)||{}).unidad||'';
+  div.innerHTML = `<select><option value="">— producto —</option>${ops}</select>
+    <input type="number" step="0.001" min="0" inputmode="decimal" placeholder="cantidad" value="${fila.cantidad??''}">
+    <span class="u">${esc(u(fila.producto_id))}</span><button type="button" class="x" title="Quitar">×</button>`;
+  div.querySelector('select').onchange = e=>{ div.querySelector('.u').textContent=u(e.target.value); recalcular(); };
+  div.querySelector('input').oninput = recalcular;
+  div.querySelector('.x').onclick = ()=>{ div.remove(); recalcular(); };
+  $('lnProd').appendChild(div);
 }
-function igualarHoras(){
-  const ins=[...$('lnTrab').querySelectorAll('input')]; const v=ins.find(i=>i.value)?.value;
-  if(v) ins.forEach(i=>i.value=v); estimarCoste();
-}
-function leerLineas(tipo){
-  const c=LN[tipo]; const out=[];
-  for(const d of $(c.cont).children){
+function leerProductos(){
+  const out=[];
+  for(const d of $('lnProd').children){
     const id=d.querySelector('select').value, v=d.querySelector('input').value;
     if(!id && !v) continue;
-    if(!id || !(Number(v)>0)) throw new Error(`Revisa las líneas de ${c.maestro}: falta elegir o la cantidad no es válida`);
-    out.push({[c.fk]:Number(id), [c.cant]:Number(v)});
+    if(!id || !(Number(v)>0)) throw new Error('Revisa los productos: falta elegir o la cantidad no es válida');
+    out.push({producto_id:Number(id), cantidad:Number(v)});
   }
   return out;
 }
-function estimarCoste(){
-  if(!esAdmin) return;
-  const f=$('dfFecha').value||hoy(); let total=0, falta=0;
-  const sumar=(tipo,tabla,campo)=>{ for(const d of $(LN[tipo].cont).children){
-    const id=d.querySelector('select').value, v=Number(d.querySelector('input').value)||0; if(!id) continue;
-    const t=tarifaVigente(tabla,LN[tipo].fk,id,f); if(t) total+=v*t[campo]; else falta++; } };
-  sumar('trab','tarifas_trabajador','euros_hora'); sumar('maq','tarifas_maquina','euros_hora'); sumar('prod','precios_producto','euros_unidad');
-  $('dfCostes').innerHTML = `Coste estimado: <b>${eur(total)}</b>${falta?` · ⚠ ${falta} línea(s) sin tarifa en esa fecha`:''}`;
+function recalcular(){
+  const t=trabajadorSel(), manijero=t?.tipo==='manijero', fecha=$('dfFecha').value||hoy();
+  $('lbPersonas').classList.toggle('oculto', !manijero);
+  $('bloqueMaq').classList.toggle('oculto', manijero);
+  if(manijero) $('dfMaq').value='';
+  const ph=peonadaHoras(fecha);
+  $('lbPeonada').textContent = `Peonada (${hh(ph)} h)`;
+  const peon=$('dfPeonada').checked;
+  $('dfFin').disabled = peon || $('dfIni').disabled;
+  if(peon && $('dfIni').value) $('dfFin').value = minAHora(aMin($('dfIni').value)+Math.round(ph*60));
+  const dur = duracion($('dfIni').value, $('dfFin').value);
+  let txt='';
+  if(dur!=null){
+    const h=dur/60, sig=aMin($('dfFin').value)<=aMin($('dfIni').value);
+    txt = dur===0 ? '⚠ La hora de fin no puede ser igual a la de inicio'
+        : `Horas trabajadas: ${hh(h)} h${sig?' (termina al día siguiente)':''}`
+          + (manijero?` · ${$('dfPersonas').value||1} personas = ${hh(h*($('dfPersonas').value||1))} h-persona`:'');
+  }
+  $('dfHoras').textContent=txt;
+  if(!esStaff || !t || dur==null) { if(esStaff) $('dfCostes').textContent=''; return; }
+  const h=dur/60, pers=manijero?Number($('dfPersonas').value||1):1;
+  const tt=vigente(M.tarifas_trabajador,'trabajador_id',t.id,fecha);
+  let total=0, faltan=[];
+  if(tt) total+=h*pers*tt.euros_hora; else faltan.push('trabajador');
+  const maq=$('dfMaq').value;
+  if(maq){ const tm=vigente(M.tarifas_maquina,'maquina_id',maq,fecha); if(tm) total+=h*tm.euros_hora; else faltan.push('máquina'); }
+  for(const d of $('lnProd').children){ const id=d.querySelector('select').value; if(!id) continue;
+    const pp=vigente(M.precios_producto,'producto_id',id,fecha); if(pp) total+=(Number(d.querySelector('input').value)||0)*pp.euros_unidad; else faltan.push('producto'); }
+  $('dfCostes').innerHTML = `Coste estimado: <b>${eur(total)}</b>`
+    + (manijero&&tt?.plus_dia?` + plus manijero ${eur(tt.plus_dia)} (una vez por día)`:'')
+    + (faltan.length?` · ⚠ sin tarifa: ${[...new Set(faltan)].join(', ')}`:'');
 }
+['dfFecha','dfTrab','dfPersonas','dfIni','dfFin','dfPeonada','dfMaq'].forEach(id=>{
+  $(id).addEventListener('input',recalcular); $(id).addEventListener('change',recalcular);
+});
+
 async function abrirFaena(id){
-  faenaEdit=null;
-  ['lnTrab','lnMaq','lnProd'].forEach(c=>$(c).innerHTML='');
-  $('dfTipo').innerHTML=opciones('tipos_faena',false,'— elegir —');
-  $('dfParcela').innerHTML=opciones('parcelas',false,'— elegir —');
+  faenaEdit=null; $('lnProd').innerHTML='';
+  if(!esStaff && !perfil.trabajador_id) return toast('Tu usuario no está vinculado a un trabajador', true);
+  $('dfTrab').innerHTML = esStaff ? opciones('trabajadores',false,'— trabajador —') : opciones('trabajadores',true);
+  $('dfTipo').innerHTML=opciones('tipos_faena',false,'— faena —');
+  $('dfParcela').innerHTML=opciones('parcelas',false,'— parcela —');
   $('dfCultivo').innerHTML=opciones('cultivos',false,'(sin cultivo)');
-  let f={fecha:hoy()};
+  $('dfMaq').innerHTML=opciones('maquinas',false,'(sin maquinaria)');
+  let f={fecha:hoy(), trabajador_id: esStaff?'':perfil.trabajador_id, personas:1, peonada:false};
   if(id){
-    const [a,b,c,d] = await Promise.all([
+    const [a,b] = await Promise.all([
       sb.from('faenas').select('*').eq('id',id).single(),
-      sb.from('faena_trabajadores').select('*').eq('faena_id',id).order('id'),
-      sb.from('faena_maquinas').select('*').eq('faena_id',id).order('id'),
       sb.from('faena_productos').select('*').eq('faena_id',id).order('id')]);
-    const err=a.error||b.error||c.error||d.error; if(err) return fallo(err);
+    if(a.error||b.error) return fallo(a.error||b.error);
     f=faenaEdit=a.data;
-    // asegurar que parcela/cultivo/tipo inactivos sigan apareciendo
-    for(const [sel,t,k] of [['dfTipo','tipos_faena','tipo_faena_id'],['dfParcela','parcelas','parcela_id'],['dfCultivo','cultivos','cultivo_id']]){
-      if(f[k] && !$(sel).querySelector(`option[value="${f[k]}"]`)){
-        const r=M[t].find(x=>x.id===f[k]); if(r) $(sel).insertAdjacentHTML('beforeend',`<option value="${r.id}">${esc(t==='cultivos'?nomCultivo(r):r.nombre)}</option>`);
-      }
+    for(const [sel,t,k] of [['dfTrab','trabajadores','trabajador_id'],['dfTipo','tipos_faena','tipo_faena_id'],
+        ['dfParcela','parcelas','parcela_id'],['dfCultivo','cultivos','cultivo_id'],['dfMaq','maquinas','maquina_id']]){
+      if(f[k] && !$(sel).querySelector(`option[value="${f[k]}"]`)) $(sel).insertAdjacentHTML('beforeend',`<option value="${f[k]}">${esc(nombreDe(t,f[k]))}</option>`);
     }
-    b.data.forEach(l=>addLinea('trab',l)); c.data.forEach(l=>addLinea('maq',l)); d.data.forEach(l=>addLinea('prod',l));
-  } else addLinea('trab');
-  $('dfTitulo').textContent = id ? 'Faena del '+fechaES(f.fecha) : 'Nueva faena';
-  $('dfFecha').value=f.fecha; $('dfTipo').value=f.tipo_faena_id??''; $('dfParcela').value=f.parcela_id??'';
-  $('dfCultivo').value=f.cultivo_id??''; $('dfSup').value=f.superficie_ha??''; $('dfObs').value=f.observaciones??'';
-  const editable = !id || esAdmin || f.creado_por===usuario.id;
-  $('dfGuardar').disabled=!editable; $('dfBorrar').classList.toggle('oculto', !id || !editable);
-  $('dfCostes').textContent = editable ? '' : 'Solo lectura: esta faena la registró otro usuario.';
-  $('dfFecha').onchange=estimarCoste;
-  if(editable) estimarCoste();
+    b.data.forEach(l=>addProducto(l));
+  }
+  $('dfTitulo').textContent = id ? 'Registro del '+fechaES(f.fecha) : 'Nuevo registro';
+  $('dfFecha').value=f.fecha; $('dfTrab').value=f.trabajador_id??''; $('dfPersonas').value=f.personas??1;
+  $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.tipo_faena_id??'';
+  $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
+  $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
+  const editable = esStaff || !id || !f.validada;
+  document.querySelectorAll('#dFaena input, #dFaena select, #dFaena textarea').forEach(e=>e.disabled=!editable);
+  $('dfTrab').disabled = !editable || !esStaff;
+  document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
+  $('dfGuardar').classList.toggle('oculto',!editable);
+  $('dfBorrar').classList.toggle('oculto', !(id && esAdmin));
+  $('dfMarcar').classList.toggle('oculto', !(id && editable && !esAdmin));
+  $('dfMarcar').textContent = f.borrar_solicitado ? 'Quitar solicitud de borrado' : 'Solicitar borrado';
+  $('dfValidar').classList.toggle('oculto', !(id && esStaff));
+  $('dfValidar').textContent = f.validada ? 'Quitar validación' : '✓ Validar';
+  $('dfEstado').innerHTML = !id ? (esStaff?'':'<span class="etq pend">Quedará pendiente de validar</span>')
+    : (f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>')
+      + (f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':'')
+      + (!editable?'<span class="meta"> Ya validada: no se puede modificar</span>':'');
+  recalcular();
   $('dFaena').showModal();
 }
 async function guardarFaena(){
   let p;
   try{
-    if(!$('dfFecha').value || !$('dfTipo').value || !$('dfParcela').value) throw new Error('Fecha, tipo de faena y parcela son obligatorios');
-    p={ id:faenaEdit?.id ?? null, fecha:$('dfFecha').value, tipo_faena_id:$('dfTipo').value, parcela_id:$('dfParcela').value,
-        cultivo_id:$('dfCultivo').value, superficie_ha:$('dfSup').value, observaciones:$('dfObs').value,
-        trabajadores:leerLineas('trab'), maquinas:leerLineas('maq'), productos:leerLineas('prod') };
-    if(!p.trabajadores.length && !p.maquinas.length && !p.productos.length) throw new Error('Añade al menos un trabajador, máquina o producto');
+    const t=trabajadorSel();
+    if(!$('dfFecha').value || !t || !$('dfTipo').value || !$('dfParcela').value) throw new Error('Fecha, trabajador, parcela y faena son obligatorios');
+    if(!$('dfIni').value) throw new Error('Indica la hora de inicio');
+    if(!$('dfPeonada').checked && !$('dfFin').value) throw new Error('Indica la hora de fin o marca peonada');
+    if(duracion($('dfIni').value,$('dfFin').value)===0) throw new Error('La hora de fin no puede ser igual a la de inicio');
+    const pers = t.tipo==='manijero' ? parseInt($('dfPersonas').value,10) : 1;
+    if(!(pers>=1)) throw new Error('Indica el número de personas de la cuadrilla');
+    p={ id:faenaEdit?.id ?? null, fecha:$('dfFecha').value, trabajador_id:t.id, personas:pers,
+        parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, tipo_faena_id:$('dfTipo').value,
+        hora_inicio:$('dfIni').value, hora_fin:$('dfPeonada').checked?'':$('dfFin').value, peonada:$('dfPeonada').checked,
+        maquina_id: t.tipo==='manijero' ? '' : $('dfMaq').value,
+        superficie_ha:$('dfSup').value, observaciones:$('dfObs').value, productos:leerProductos() };
   }catch(e){ return toast(e.message, true); }
   $('dfGuardar').disabled=true;
   const {error} = await sb.rpc('guardar_faena',{p});
   $('dfGuardar').disabled=false;
   if(error) return fallo(error);
-  $('dFaena').close(); toast('Faena guardada'); cargarFaenas(true);
+  $('dFaena').close(); toast(esStaff?'Registro guardado':'Registro guardado: pendiente de validar'); refrescarTrasFaena();
+}
+async function validarFaenaDialogo(){
+  const {error}=await sb.from('faenas').update({validada:!faenaEdit.validada}).eq('id',faenaEdit.id);
+  if(error) return fallo(error);
+  $('dFaena').close(); toast(faenaEdit.validada?'Validación retirada':'Registro validado'); refrescarTrasFaena();
+}
+async function marcarBorrarFaena(){
+  const {error}=await sb.from('faenas').update({borrar_solicitado:!faenaEdit.borrar_solicitado}).eq('id',faenaEdit.id);
+  if(error) return fallo(error);
+  $('dFaena').close(); toast(faenaEdit.borrar_solicitado?'Solicitud retirada':'Borrado solicitado al administrador'); refrescarTrasFaena();
 }
 async function borrarFaena(){
-  if(!faenaEdit || !confirm('¿Borrar esta faena definitivamente?')) return;
+  if(!faenaEdit || !confirm('¿Borrar este registro definitivamente?')) return;
   const {error}=await sb.from('faenas').delete().eq('id',faenaEdit.id);
   if(error) return fallo(error);
-  $('dFaena').close(); toast('Faena borrada'); cargarFaenas(true);
+  $('dFaena').close(); toast('Registro borrado'); refrescarTrasFaena();
 }
 
-// ---------------------------------------------------------------- INFORMES
+// ---------------------------------------------------------------- SEMANAS (sábado → viernes)
+function rellenarViernes(){
+  const d=new Date(); d.setHours(12,0,0,0);
+  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));  // próximo viernes (o hoy si es viernes)
+  const ops=[];
+  for(let i=0;i<110;i++){ ops.push(`<option value="${ymd(d)}">viernes ${d.toLocaleDateString('es-ES')}</option>`); d.setDate(d.getDate()-7); }
+  $('pgViernes').innerHTML=ops.join(''); $('stViernes').innerHTML=ops.join('');
+}
+const cabeceraHoja = (titulo, linea) => `<h3>${titulo}</h3><div class="periodo">${linea}</div>`;
+function imprimir(vista, orientacion){
+  const hoja = $({pago:'pgHoja', semtrab:'stHoja', informes:'resInforme', detalle:'dtRes', campanas:'cpRes'}[vista]);
+  if(hoja.classList.contains('oculto') || !hoja.innerHTML.trim()) return toast('Genera antes el informe', true);
+  $('estiloPagina').textContent = `@page{size:A4 ${orientacion};margin:10mm}`;
+  document.querySelectorAll('.vista').forEach(v=>v.classList.toggle('imprimible', v.id==='v-'+vista));
+  window.print();
+}
+
+async function informePago(){
+  const vie=$('pgViernes').value, sab=sumarDias(vie,-6);
+  try{
+    const rows = await todo(()=>sb.from('v_registros').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,salario,validada')
+                                  .gte('fecha',sab).lte('fecha',vie).order('trabajador'));
+    const ok=rows.filter(r=>r.validada), pend=rows.length-ok.length;
+    const dias=[...Array(7)].map((_,i)=>sumarDias(sab,i));
+    const m=new Map();
+    for(const r of ok){
+      const a=m.get(r.trabajador_id)||{nombre:r.trabajador, manijero:r.tipo_trabajador==='manijero', total:0, horas:0, dia:Array(7).fill(0)};
+      a.total+=Number(r.salario); a.horas+=Number(r.horas); a.dia[dias.indexOf(r.fecha)]+=Number(r.horas); m.set(r.trabajador_id,a);
+    }
+    const filas=[...m.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+    const T={total:0,horas:0,dia:Array(7).fill(0)}; filas.forEach(f=>{T.total+=f.total;T.horas+=f.horas;f.dia.forEach((h,i)=>T.dia[i]+=h);});
+    const celdaH = h => h ? hh(h) : '';
+    $('pgHoja').innerHTML = cabeceraHoja('Pago semanal de trabajadores',
+        `<b>Día de pago: viernes ${fechaES(vie)}</b> · Semana del sábado ${fechaES(sab)} al viernes ${fechaES(vie)}`)
+      + `${tablaIni('pago', INFORMES.pago.cols.map(c=>c[0]))}<tr><th>Trabajador</th><th class="n">Total €</th><th class="n">Horas</th>
+          ${dias.map(d=>`<th class="c">${DIAS[aFecha(d).getDay()]}<br>${fechaES(d).slice(0,5)}</th>`).join('')}</tr>
+        ${filas.map(f=>`<tr><td>${esc(f.nombre)}${f.manijero?' <small>(manijero)</small>':''}</td><td class="n">${eur(f.total)}</td><td class="n">${hh(f.horas)}</td>
+          ${f.dia.map(h=>`<td class="n">${celdaH(h)}</td>`).join('')}</tr>`).join('')}
+        <tr class="total"><td>TOTAL</td><td class="n">${eur(T.total)}</td><td class="n">${hh(T.horas)}</td>${T.dia.map(h=>`<td class="n">${celdaH(h)}</td>`).join('')}</tr></table>`
+      + (filas.length?'':'<p>No hay registros validados en esta semana.</p>')
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Solo incluye registros validados. El total incluye el plus diario de los manijeros.</div>`;
+    $('pgHoja').classList.remove('oculto');
+    $('pgAviso').textContent = pend ? `⚠ Hay ${pend} registro(s) pendientes de validar en esta semana que NO se incluyen.` : '';
+  }catch(e){ fallo(e); }
+}
+
+async function informeTrabajador(){
+  const tid=$('stTrab').value, vie=$('stViernes').value, sab=sumarDias(vie,-6);
+  if(!tid) return toast('Elige un trabajador', true);
+  try{
+    const rows = await todo(()=>sb.from('v_registros').select('*').eq('trabajador_id',tid)
+                                  .gte('fecha',sab).lte('fecha',vie).order('fecha').order('hora_inicio').order('id'));
+    const t=M.trabajadores.find(x=>x.id==tid);
+    const ok=rows.filter(r=>r.validada);
+    const sh=ok.reduce((s,r)=>s+Number(r.horas),0), ss=ok.reduce((s,r)=>s+Number(r.salario),0);
+    const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+Number(r.horas),0);
+    const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td>${fechaES(r.fecha)}</td><td>${esc(r.creado_por_nombre)}</td>
+          <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.tipo_faena)}</td>
+          <td class="n">${r.personas}</td><td class="c">${hora(r.hora_inicio)}</td><td class="c">${hora(r.hora_fin)}${aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''}</td>
+          <td class="n">${hh(r.horas)}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
+          <td class="n">${eur(r.salario)}</td>
+          <td>${r.peonada?'Peonada. ':''}${Number(r.plus_aplicado)>0?`Incluye plus manijero ${eur(r.plus_aplicado)}. `:''}${esc(r.observaciones)}</td></tr>`;
+    const dias=new Map(); rows.forEach(r=>{ if(!dias.has(r.fecha)) dias.set(r.fecha,[]); dias.get(r.fecha).push(r); });
+    let cuerpoDias='';
+    for(const [f,rs] of dias){
+      const v=rs.filter(r=>r.validada), dh=v.reduce((s,r)=>s+Number(r.horas),0), ds=v.reduce((s,r)=>s+Number(r.salario),0);
+      const dp=rs.filter(r=>!r.validada).reduce((s,r)=>s+Number(r.horas),0);
+      const nd=`${DIAS[aFecha(f).getDay()]} ${fechaES(f)}`;
+      cuerpoDias += `<tr class="dia"><td colspan="14">${nd.charAt(0).toUpperCase()+nd.slice(1)} · ${rs.length} faena${rs.length>1?'s':''}</td></tr>`
+        + rs.map(fila).join('')
+        + `<tr class="subtotal"><td colspan="8">Subtotal ${nd}</td><td class="n">${hh(dh)}</td><td colspan="3"></td><td class="n">${eur(ds)}</td><td>${dp?`+ ${hh(dp)} h pendientes de validar`:''}</td></tr>`;
+    }
+    $('stHoja').innerHTML = cabeceraHoja(`${esc(t?.nombre)}${t?.tipo==='manijero'?' <small>(manijero)</small>':''}`,
+        `Periodo: del sábado ${fechaES(sab)} al viernes ${fechaES(vie)} · Día de pago: viernes ${fechaES(vie)}`)
+      + `${tablaIni('semtrab', INFORMES.semtrab.cols.map(c=>c[0]))}<tr><th>Fecha</th><th>Registrado por</th><th class="c">Verificado</th><th>Parcela</th><th>Faena</th><th class="n">Nº trab.</th>
+          <th class="c">H. inicio</th><th class="c">H. fin</th><th class="n">Horas</th><th>Maquinaria</th><th>Producto</th><th class="n">Kilos / cant.</th>
+          <th class="n">Salario</th><th>Observaciones</th></tr>
+        ${cuerpoDias}
+        <tr class="total"><td colspan="8">TOTAL (registros validados)</td><td class="n">${hh(sh)}</td><td colspan="3"></td><td class="n">${eur(ss)}</td><td></td></tr></table>`
+      + (rows.length?'':'<p>No hay registros de este trabajador en la semana.</p>')
+      + (ph?`<div class="firma">⚠ Registros pendientes de validar (en gris, no sumados): ${hh(ph)} h.</div>`:'')
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}.</div>`;
+    $('stHoja').classList.remove('oculto');
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- INFORMES DE COSTES
 let informe={cols:[],filas:[],nombre:''};
 function filtrosInforme(x){
+  x=x.eq('validada',true);
   if($('fiDesde').value) x=x.gte('fecha',$('fiDesde').value);
   if($('fiHasta').value) x=x.lte('fecha',$('fiHasta').value);
   if($('fiParcela').value) x=x.eq('parcela_id',$('fiParcela').value);
   if($('fiCultivo').value) x=x.eq('cultivo_id',$('fiCultivo').value);
+  if($('fiTrab').value) x=x.eq('trabajador_id',$('fiTrab').value);
   return x;
 }
 async function generarInforme(){
@@ -558,73 +1114,273 @@ async function generarInforme(){
       const rows = await todo(()=>filtrosInforme(sb.from('v_productos_aplicados').select('*').order('fecha')));
       informe={nombre:'productos_aplicados', cols:[['fecha','Fecha','f'],['parcela','Parcela'],['cultivo','Cultivo'],['tipo_faena','Faena'],
         ['producto','Producto'],['tipo_producto','Tipo'],['registro','Nº registro'],['cantidad','Cantidad','n'],['unidad','Ud.'],['coste','Coste','e']],
-        filas:rows, total:{cantidad:null, coste:rows.reduce((s,r)=>s+Number(r.coste||0),0)}};
+        filas:rows, total:{coste:rows.reduce((s,r)=>s+Number(r.coste||0),0)}};
       $('kpiInforme').innerHTML=`<div class="kpi"><b>${rows.length}</b><span>aplicaciones</span></div><div class="kpi"><b>${eur(informe.total.coste)}</b><span>coste productos</span></div>`;
       return pintarInforme();
     }
-    if(g==='trabajador'){
-      const rows = await todo(()=>filtrosInforme(sb.from('v_horas_trabajador').select('*')));
-      const m=new Map();
-      for(const r of rows){ const k=r.trabajador; const a=m.get(k)||{grupo:k,faenas:new Set(),horas:0,hct:0,coste:0,sin:0};
-        a.faenas.add(r.faena_id); a.horas+=Number(r.horas); a.coste+=Number(r.coste||0); if(r.euros_hora==null)a.sin++; else a.hct+=Number(r.horas); m.set(k,a); }
-      const filas=[...m.values()].map(a=>({...a,faenas:a.faenas.size, eh:a.hct?a.coste/a.hct:null})).sort((a,b)=>b.coste-a.coste);
-      informe={nombre:'informe_trabajadores', cols:[['grupo','Trabajador'],['faenas','Faenas','n'],['horas','Horas','n'],['eh','€/h medio','e'],['coste','Coste','e'],['sin','Líneas sin tarifa','n']],
-        filas, total:{grupo:'TOTAL', faenas:null, horas:filas.reduce((s,r)=>s+r.horas,0), coste:filas.reduce((s,r)=>s+r.coste,0), sin:filas.reduce((s,r)=>s+r.sin,0)}};
-      $('kpiInforme').innerHTML=`<div class="kpi"><b>${num(informe.total.horas)}</b><span>horas</span></div><div class="kpi"><b>${eur(informe.total.coste)}</b><span>coste mano de obra</span></div>`;
-      return pintarInforme();
-    }
-    const rows = await todo(()=>filtrosInforme(sb.from('v_faenas').select('*')));
+    const rows = await todo(()=>filtrosInforme(sb.from('v_registros').select('*')));
     const clave = { parcela:r=>r.parcela, cultivo:r=>r.cultivo||'(sin cultivo)', parcela_cultivo:r=>r.parcela+' · '+(r.cultivo||'(sin cultivo)'),
-      tipo_faena:r=>r.tipo_faena, mes:r=>r.fecha.slice(0,7) }[g];
+      tipo_faena:r=>r.tipo_faena, mes:r=>r.fecha.slice(0,7), trabajador:r=>r.trabajador }[g];
+    const CS=['horas','horas_persona','horas_maquina','salario','coste_maquina','coste_productos','coste_total'];
     const m=new Map();
-    for(const r of rows){ const k=clave(r); const a=m.get(k)||{grupo:k,parcela_id:r.parcela_id,faenas:0,horas_trabajo:0,horas_maquina:0,coste_mano_obra:0,coste_maquinaria:0,coste_productos:0,coste_total:0};
-      a.faenas++; for(const c of ['horas_trabajo','horas_maquina','coste_mano_obra','coste_maquinaria','coste_productos','coste_total']) a[c]+=Number(r[c]); m.set(k,a); }
-    let filas=[...m.values()];
+    for(const r of rows){ const k=clave(r); const a=m.get(k)||{grupo:k,parcela_id:r.parcela_id,registros:0,...Object.fromEntries(CS.map(c=>[c,0]))};
+      a.registros++; for(const c of CS) a[c]+=Number(r[c]||0); m.set(k,a); }
+    const filas=[...m.values()];
     filas.sort(g==='mes'?(a,b)=>a.grupo.localeCompare(b.grupo):(a,b)=>b.coste_total-a.coste_total);
-    const cols=[['grupo',$('fiAgrupar').selectedOptions[0].text],['faenas','Faenas','n'],['horas_trabajo','Horas trabajo','n'],['horas_maquina','Horas máquina','n'],
-      ['coste_mano_obra','Mano de obra','e'],['coste_maquinaria','Maquinaria','e'],['coste_productos','Productos','e'],['coste_total','Total','e']];
+    const cols=[['grupo',$('fiAgrupar').selectedOptions[0].text],['registros','Registros','n'],['horas','Horas','n'],['horas_persona','Horas-persona','n'],
+      ['horas_maquina','Horas máquina','n'],['salario','Salarios','e'],['coste_maquina','Maquinaria','e'],['coste_productos','Productos','e'],['coste_total','Total','e']];
     if(g==='parcela'){ filas.forEach(f=>{ const p=M.parcelas.find(x=>x.id===f.parcela_id); f.ha=p?.superficie_ha||null; f.eha=f.ha?f.coste_total/f.ha:null; });
       cols.push(['ha','Superficie ha','n'],['eha','€/ha','e']); }
-    const T={grupo:'TOTAL'}; for(const c of cols.slice(1)) if(!['ha','eha'].includes(c[0])) T[c[0]]=filas.reduce((s,f)=>s+f[c[0]],0);
+    const T={}; for(const c of cols.slice(1)) if(!['ha','eha'].includes(c[0])) T[c[0]]=filas.reduce((s,f)=>s+f[c[0]],0);
     informe={nombre:'informe_'+g, cols, filas, total:T};
-    $('kpiInforme').innerHTML=`<div class="kpi"><b>${T.faenas}</b><span>faenas</span></div><div class="kpi"><b>${num(T.horas_trabajo)}</b><span>horas trabajo</span></div>
-      <div class="kpi"><b>${eur(T.coste_mano_obra)}</b><span>mano de obra</span></div><div class="kpi"><b>${eur(T.coste_maquinaria)}</b><span>maquinaria</span></div>
+    $('kpiInforme').innerHTML=`<div class="kpi"><b>${T.registros}</b><span>registros</span></div><div class="kpi"><b>${hh(T.horas_persona)}</b><span>horas-persona</span></div>
+      <div class="kpi"><b>${eur(T.salario)}</b><span>salarios</span></div><div class="kpi"><b>${eur(T.coste_maquina)}</b><span>maquinaria</span></div>
       <div class="kpi"><b>${eur(T.coste_productos)}</b><span>productos</span></div><div class="kpi"><b>${eur(T.coste_total)}</b><span>coste total</span></div>`;
     pintarInforme();
   }catch(e){ fallo(e); }
 }
 function celda(v,t){ if(v==null||v==='') return ''; return t==='e'?eur(v):t==='n'?num(v,3):t==='f'?fechaES(v):esc(v); }
-function pintarInforme(){
-  const {cols,filas,total}=informe;
-  let h=`<table><tr>${cols.map(c=>`<th class="${c[2]&&c[2]!=='f'?'n':''}">${c[1]}</th>`).join('')}</tr>`;
-  for(const f of filas) h+=`<tr>${cols.map(c=>`<td class="${c[2]&&c[2]!=='f'?'n':''}">${celda(f[c[0]],c[2])}</td>`).join('')}</tr>`;
-  if(total) h+=`<tr class="total">${cols.map((c,i)=>`<td class="${c[2]&&c[2]!=='f'?'n':''}">${i===0?'TOTAL':celda(total[c[0]],c[2])}</td>`).join('')}</tr>`;
-  $('resInforme').innerHTML = `<div class="tabla">${h}</table></div>` + (filas.length?'':'<p>Sin datos para estos filtros.</p>');
+function tablaHTML(obj, infKey){
+  const {cols,filas,total}=obj, al=c=>c[2]==='p'?'pre':c[2]&&c[2]!=='f'?'n':'';
+  let h=`${tablaIni(infKey, cols.map(c=>c[0]))}<tr>${cols.map(c=>`<th class="${al(c)==='pre'?'':al(c)}">${c[1]}</th>`).join('')}</tr>`;
+  for(const f of filas) h+=`<tr${f._clase?` class="${f._clase}"`:''}>${cols.map(c=>`<td class="${al(c)}">${celda(f[c[0]],c[2])}</td>`).join('')}</tr>`;
+  if(total) h+=`<tr class="total">${cols.map((c,i)=>`<td class="${al(c)==='pre'?'':al(c)}">${i===0?'TOTAL':celda(total[c[0]],c[2])}</td>`).join('')}</tr>`;
+  return h;
 }
-function exportarCSV(){
-  if(!informe.filas.length) return toast('Genera antes un informe', true);
+function pintarInforme(){
+  const filas=informe.filas;
+  const h=tablaHTML(informe, informe.nombre==='productos_aplicados'?'cuaderno':'costes');
+  const tit = `<h3 style="margin:0 0 4px">${informe.nombre==='productos_aplicados'?'Productos aplicados':'Costes por '+esc($('fiAgrupar').selectedOptions[0].text.toLowerCase())}</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Del ${fechaES($('fiDesde').value)} al ${fechaES($('fiHasta').value)} · solo registros validados</div>`;
+  $('resInforme').innerHTML = tit + `<div class="tabla">${h}</table></div>` + (filas.length?'':'<p>Sin datos validados para estos filtros.</p>');
+}
+function exportarCSV(inf=informe){
+  if(!inf.filas.length) return toast('Genera antes un informe', true);
   const fmt=(v,t)=> v==null?'' : (t==='n'||t==='e') ? String(Math.round(Number(v)*1000)/1000).replace('.',',') : t==='f'?fechaES(v):String(v);
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const lineas=[informe.cols.map(c=>q(c[1])).join(';'), ...informe.filas.map(f=>informe.cols.map(c=>q(fmt(f[c[0]],c[2]))).join(';'))];
+  const lineas=[inf.cols.map(c=>q(c[1])).join(';'), ...inf.filas.map(f=>inf.cols.map(c=>q(fmt(f[c[0]],c[2]))).join(';'))];
   const blob=new Blob(['﻿'+lineas.join('\r\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download=`${informe.nombre}_${$('fiDesde').value}_${$('fiHasta').value}.csv`; a.click();
+  a.download=`${inf.nombre}_${hoy()}.csv`; a.click();
+}
+
+// ---------------------------------------------------------------- INFORME DE REGISTROS CON FILTROS
+let informeDet={cols:[],filas:[],nombre:'registros'};
+async function informeDetalle(){
+  try{
+    const rows = await todo(()=>{ let x=sb.from('v_registros').select('*');
+      if($('dtDesde').value) x=x.gte('fecha',$('dtDesde').value);
+      if($('dtHasta').value) x=x.lte('fecha',$('dtHasta').value);
+      if($('dtParcela').value) x=x.eq('parcela_id',$('dtParcela').value);
+      if($('dtCultivo').value) x=x.eq('cultivo_id',$('dtCultivo').value);
+      if($('dtTipo').value) x=x.eq('tipo_faena_id',$('dtTipo').value);
+      if($('dtTrab').value) x=x.eq('trabajador_id',$('dtTrab').value);
+      if($('dtEstado').value==='ok') x=x.eq('validada',true);
+      if($('dtEstado').value==='pend') x=x.eq('validada',false);
+      return x.order('fecha').order('hora_inicio').order('id'); });
+    const filas = rows.map(r=>({...r, hini:hora(r.hora_inicio), hfin:hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' (+1)':''),
+      campana: r.campana_id ? nomCampana(M.campanas.find(c=>c.id===r.campana_id)) : '', estado: r.validada?'Validada':'Pendiente',
+      _clase: r.validada?'':'pendiente'}));
+    const S=k=>filas.reduce((s,r)=>s+Number(r[k]||0),0);
+    const cols=[['fecha','Fecha','f'],['trabajador','Trabajador'],['personas','Nº pers.','n'],['parcela','Parcela'],['cultivo','Cultivo'],['tipo_faena','Faena'],
+      ['campana','Campaña'],['hini','Inicio'],['hfin','Fin'],['horas','Horas','n'],['horas_persona','Horas-persona','n'],['maquina','Maquinaria'],
+      ['productos','Productos','p'],['cantidades','Cantidad','p'],['salario','Salario','e'],['coste_maquina','Maquinaria €','e'],
+      ['coste_productos','Productos €','e'],['coste_total','Total €','e'],['estado','Estado']];
+    const total={}; for(const k of ['horas','horas_persona','salario','coste_maquina','coste_productos','coste_total']) total[k]=S(k);
+    informeDet={nombre:'registros', cols, filas, total};
+    const desc=[ $('dtParcela').value&&'parcela '+nombreDe('parcelas',$('dtParcela').value), $('dtCultivo').value&&'cultivo '+nombreDe('cultivos',$('dtCultivo').value),
+      $('dtTipo').value&&'faena '+nombreDe('tipos_faena',$('dtTipo').value), $('dtTrab').value&&'trabajador '+nombreDe('trabajadores',$('dtTrab').value),
+      $('dtEstado').selectedOptions[0].text.toLowerCase() ].filter(Boolean).join(' · ');
+    $('kpiDet').innerHTML=`<div class="kpi"><b>${filas.length}</b><span>registros</span></div><div class="kpi"><b>${hh(total.horas)}</b><span>horas</span></div>
+      <div class="kpi"><b>${hh(total.horas_persona)}</b><span>horas-persona</span></div><div class="kpi"><b>${eur(total.salario)}</b><span>salarios</span></div>
+      <div class="kpi"><b>${eur(total.coste_total)}</b><span>coste total</span></div>`;
+    $('dtRes').innerHTML = `<h3 style="margin:0 0 4px">Registros de faena</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Del ${fechaES($('dtDesde').value)} al ${fechaES($('dtHasta').value)} · ${esc(desc)}</div>`
+      + `<div class="tabla">${tablaHTML(informeDet,'detalle')}</table></div>` + (filas.length?'':'<p>No hay registros con estos filtros.</p>');
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- COSTES POR CAMPAÑA
+let informeCamp={cols:[],filas:[],nombre:'costes_campanas'};
+async function informeCampanas(){
+  const par=$('cpParcela').value, cul=$('cpCultivo').value, sit=$('cpSituacion').value;
+  try{
+    const rows = await todo(()=>{ let x=sb.from('v_registros').select('campana_id,parcela_id,parcela,horas_persona,horas_maquina,salario,coste_maquina,coste_productos,coste_total').eq('validada',true);
+      if(par) x=x.eq('parcela_id',par); return x; });
+    const CS=['horas_persona','horas_maquina','salario','coste_maquina','coste_productos','coste_total'];
+    const ag=new Map();
+    for(const r of rows){ const k=r.campana_id ? 'c'+r.campana_id : 'p'+r.parcela_id;
+      const a=ag.get(k)||{registros:0,...Object.fromEntries(CS.map(c=>[c,0]))}; a.registros++; for(const c of CS) a[c]+=Number(r[c]||0); ag.set(k,a); }
+    const vacio={registros:0,...Object.fromEntries(CS.map(c=>[c,0]))};
+    const sup=id=>Number(M.parcelas.find(p=>p.id===id)?.superficie_ha)||null;
+    let filas = M.campanas.filter(c=>(!par||c.parcela_id==par) && (!cul||c.cultivo_id==cul) && (!sit || (sit==='curso' ? !c.fecha_fin : !!c.fecha_fin)))
+      .map(c=>({parcela:nombreDe('parcelas',c.parcela_id), cultivo:nombreDe('cultivos',c.cultivo_id), campana:c.numero, inicio:c.fecha_inicio,
+               fin:c.fecha_fin||'en curso', ha:sup(c.parcela_id), _ini:c.fecha_inicio, ...(ag.get('c'+c.id)||vacio)}));
+    if($('cpSin').checked && !cul && !sit){
+      for(const p of M.parcelas.filter(p=>!par||p.id==par)){ const a=ag.get('p'+p.id); if(a) filas.push({parcela:p.nombre, cultivo:'(sin campaña)', campana:'', inicio:'', fin:'', ha:sup(p.id), _ini:'0', _clase:'pendiente', ...a}); }
+    }
+    filas.forEach(f=>f.eha = f.ha ? f.coste_total/f.ha : null);
+    filas.sort((a,b)=>a.parcela.localeCompare(b.parcela,'es') || b._ini.localeCompare(a._ini));
+    const cols=[['parcela','Parcela'],['cultivo','Cultivo / variedad'],['campana','Nº','n'],['inicio','Inicio','f'],['fin','Fin','f'],['registros','Registros','n'],
+      ['horas_persona','Horas-persona','n'],['horas_maquina','Horas máquina','n'],['salario','Salarios','e'],['coste_maquina','Maquinaria','e'],
+      ['coste_productos','Productos','e'],['coste_total','Total','e'],['ha','Superficie ha','n'],['eha','€/ha','e']];
+    const total={}; for(const k of ['registros',...CS]) total[k]=filas.reduce((s,f)=>s+f[k],0);
+    informeCamp={nombre:'costes_campanas', cols, filas, total};
+    $('kpiCamp').innerHTML=`<div class="kpi"><b>${filas.filter(f=>f.campana!=='').length}</b><span>campañas</span></div>
+      <div class="kpi"><b>${eur(total.salario)}</b><span>salarios</span></div><div class="kpi"><b>${eur(total.coste_maquina)}</b><span>maquinaria</span></div>
+      <div class="kpi"><b>${eur(total.coste_productos)}</b><span>productos</span></div><div class="kpi"><b>${eur(total.coste_total)}</b><span>coste total</span></div>`;
+    $('cpRes').innerHTML = `<h3 style="margin:0 0 4px">Gastos por parcela, cultivo y campaña</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Solo registros validados${par?' · parcela '+esc(nombreDe('parcelas',par)):''}${cul?' · '+esc(nombreDe('cultivos',cul)):''}</div>`
+      + `<div class="tabla">${tablaHTML(informeCamp,'campanas')}</table></div>` + (filas.length?'':'<p>No hay campañas con estos filtros. Créalas en Maestros → Campañas.</p>');
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- REVISIÓN (tabla editable)
+let rev={filas:[], orden:'fecha', asc:false};
+async function cargarRevision(){
+  try{
+    rev.filas = await todo(()=>{ let x=sb.from('v_registros').select('*');
+      if($('rvDesde').value) x=x.gte('fecha',$('rvDesde').value);
+      if($('rvHasta').value) x=x.lte('fecha',$('rvHasta').value);
+      if($('rvTrab').value) x=x.eq('trabajador_id',$('rvTrab').value);
+      if($('rvParcela').value) x=x.eq('parcela_id',$('rvParcela').value);
+      if($('rvEstado').value==='pend') x=x.eq('validada',false);
+      if($('rvEstado').value==='ok') x=x.eq('validada',true);
+      return x.order('fecha',{ascending:false}).order('id'); });
+  }catch(e){ return fallo(e); }
+  pintarRevision();
+}
+const ORD_REV = {fecha:r=>r.fecha+' '+r.hora_inicio, trabajador:r=>r.trabajador, parcela:r=>r.parcela, tipo_faena:r=>r.tipo_faena, estado:r=>r.validada?'1':'0'};
+function ordenarRev(k){ if(rev.orden===k) rev.asc=!rev.asc; else { rev.orden=k; rev.asc=true; } pintarRevision(); }
+function optSel(t, val, vacio){
+  return (vacio!==undefined?`<option value="">${vacio}</option>`:'') + M[t].filter(r=>r.activo || r.id===val)
+    .map(r=>`<option value="${r.id}" ${r.id===val?'selected':''}>${esc(t==='cultivos'?nomCultivo(r):r.nombre)}</option>`).join('');
+}
+function filaRev(r){
+  const man = r.tipo_trabajador==='manijero';
+  const prods = r.productos ? r.productos.split('\n').map((p,i)=>p+' '+(r.cantidades||'').split('\n')[i]).join('\n') : '';
+  return `<tr id="rv_${r.id}" data-id="${r.id}" class="${r.validada?'':'pend-fila'}">
+    <td><input type="checkbox" class="rvsel" value="${r.id}"></td>
+    <td><input type="date" data-k="fecha" value="${r.fecha}"></td>
+    <td><select data-k="trabajador_id">${optSel('trabajadores', r.trabajador_id)}</select></td>
+    <td><input type="number" min="1" step="1" data-k="personas" value="${r.personas}" ${man?'':'disabled'} style="width:58px"></td>
+    <td><select data-k="parcela_id">${optSel('parcelas', r.parcela_id)}</select></td>
+    <td><select data-k="cultivo_id">${optSel('cultivos', r.cultivo_id, '—')}</select></td>
+    <td><select data-k="tipo_faena_id">${optSel('tipos_faena', r.tipo_faena_id)}</select></td>
+    <td><input type="time" data-k="hora_inicio" value="${hora(r.hora_inicio)}"></td>
+    <td class="c"><input type="checkbox" data-k="peonada" ${r.peonada?'checked':''}></td>
+    <td><input type="time" data-k="hora_fin" value="${hora(r.hora_fin)}" ${r.peonada?'disabled':''}></td>
+    <td class="n" data-horas>${hh(r.horas)}</td>
+    <td><select data-k="maquina_id" ${man?'disabled':''}>${optSel('maquinas', r.maquina_id, '—')}</select></td>
+    <td class="pre">${esc(prods)} <button class="btn sec mini" title="Abrir formulario completo" onclick="abrirFaena(${r.id})">✎</button></td>
+    <td><input data-k="observaciones" value="${esc(r.observaciones)}"></td>
+    <td>${r.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente</span>'}${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}
+      <div class="meta">${esc(r.creado_por_nombre)}</div></td>
+    <td class="n">${eur(r.salario)}${r.lineas_sin_tarifa>0?'<div class="aviso">⚠ sin tarifa</div>':''}</td>
+    <td style="white-space:nowrap"><button class="btn mini" data-guardar disabled onclick="guardarFilaRev(${r.id})">Guardar</button>
+      <button class="btn sec mini" onclick="validarFilaRev(${r.id})">${r.validada?'Quitar valid.':'✓ Validar'}</button></td></tr>`;
+}
+function pintarRevision(){
+  const f=ORD_REV[rev.orden];
+  const filas=[...rev.filas].sort((a,b)=>{ const c=String(f(a)).localeCompare(String(f(b)),'es'); return (rev.asc?c:-c) || a.id-b.id; });
+  const th=(k,l)=>`<th class="ord" onclick="ordenarRev('${k}')">${l} ${rev.orden===k?(rev.asc?'▲':'▼'):'<span style="opacity:.3">▲▼</span>'}</th>`;
+  $('rvTabla').innerHTML = `<table><tr><th><input type="checkbox" title="Seleccionar todos" onclick="document.querySelectorAll('.rvsel').forEach(c=>c.checked=this.checked)"></th>
+    ${th('fecha','Fecha')}${th('trabajador','Trabajador')}<th>Pers.</th>${th('parcela','Parcela')}<th>Cultivo</th>${th('tipo_faena','Faena')}
+    <th>Inicio</th><th>Peon.</th><th>Fin</th><th class="n">Horas</th><th>Máquina</th><th>Productos</th><th>Observaciones</th>${th('estado','Estado')}
+    <th class="n">Salario</th><th></th></tr>${filas.map(filaRev).join('')}</table>`
+    + (filas.length?'':'<p style="padding:10px">No hay registros con estos filtros.</p>');
+  const p=rev.filas.filter(r=>!r.validada).length;
+  $('rvInfo').textContent = `${rev.filas.length} registros · ${p} pendientes de validar` + (rev.filas.length>400?' · acota el periodo para que la tabla vaya más ágil':'');
+}
+function ajustarFilaRev(tr){
+  const g=k=>tr.querySelector(`[data-k="${k}"]`);
+  const t=M.trabajadores.find(x=>x.id==g('trabajador_id').value), man=t?.tipo==='manijero';
+  g('personas').disabled=!man; if(!man) g('personas').value=1;
+  g('maquina_id').disabled=man; if(man) g('maquina_id').value='';
+  const peon=g('peonada').checked; g('hora_fin').disabled=peon;
+  if(peon && g('hora_inicio').value) g('hora_fin').value=minAHora(aMin(g('hora_inicio').value)+Math.round(peonadaHoras(g('fecha').value||hoy())*60));
+  const d=duracion(g('hora_inicio').value, g('hora_fin').value);
+  tr.querySelector('[data-horas]').textContent = d==null ? '' : d===0 ? '⚠' : hh(d/60);
+}
+['input','change'].forEach(ev=>$('rvTabla').addEventListener(ev, e=>{
+  const tr=e.target.closest('tr[data-id]'); if(!tr || !e.target.dataset.k) return;
+  tr.classList.add('cambiado'); tr.querySelector('[data-guardar]').disabled=false; ajustarFilaRev(tr);
+}));
+async function guardarFilaRev(id){
+  const tr=$('rv_'+id), g=k=>tr.querySelector(`[data-k="${k}"]`);
+  const t=M.trabajadores.find(x=>x.id==g('trabajador_id').value);
+  if(!g('fecha').value || !g('hora_inicio').value || (!g('peonada').checked && !g('hora_fin').value)) { toast('Faltan fecha u horas', true); return false; }
+  if(duracion(g('hora_inicio').value, g('hora_fin').value)===0){ toast('La hora de fin no puede ser igual a la de inicio', true); return false; }
+  const p={ id, fecha:g('fecha').value, trabajador_id:Number(g('trabajador_id').value), personas: t?.tipo==='manijero' ? parseInt(g('personas').value,10)||1 : 1,
+    parcela_id:g('parcela_id').value, cultivo_id:g('cultivo_id').value, tipo_faena_id:g('tipo_faena_id').value,
+    hora_inicio:g('hora_inicio').value, hora_fin:g('peonada').checked?'':g('hora_fin').value, peonada:g('peonada').checked,
+    maquina_id: t?.tipo==='manijero' ? '' : g('maquina_id').value, observaciones:g('observaciones').value,
+    superficie_ha: rev.filas.find(r=>r.id===id)?.superficie_ha ?? '' };   // sin "productos": se conservan
+  const {error}=await sb.rpc('guardar_faena',{p});
+  if(error){ fallo(error); return false; }
+  await recargarFilaRev(id); toast('Registro guardado'); return true;
+}
+async function recargarFilaRev(id){
+  const {data,error}=await sb.from('v_registros').select('*').eq('id',id).single(); if(error) return fallo(error);
+  const i=rev.filas.findIndex(r=>r.id===id); rev.filas[i]=data;
+  $('rv_'+id).outerHTML = filaRev(data);
+  const p=rev.filas.filter(r=>!r.validada).length; $('rvInfo').textContent=`${rev.filas.length} registros · ${p} pendientes de validar`;
+}
+async function validarFilaRev(id){
+  const tr=$('rv_'+id);
+  if(tr.classList.contains('cambiado') && !(await guardarFilaRev(id))) return;
+  const r=rev.filas.find(x=>x.id===id);
+  const {error}=await sb.from('faenas').update({validada:!r.validada}).eq('id',id); if(error) return fallo(error);
+  await recargarFilaRev(id); toast(r.validada?'Validación retirada':'Registro validado'); contadores();
+}
+async function validarSelRev(){
+  const ids=[...document.querySelectorAll('.rvsel:checked')].map(c=>Number(c.value));
+  if(!ids.length) return toast('Selecciona algún registro', true);
+  if(document.querySelectorAll('#rvTabla tr.cambiado').length && !confirm('Hay filas modificadas sin guardar. ¿Validar igualmente (los cambios sin guardar se pierden)?')) return;
+  const {error}=await sb.from('faenas').update({validada:true}).in('id',ids); if(error) return fallo(error);
+  toast(`${ids.length} registro(s) validados`); cargarRevision(); contadores();
+}
+
+// ---------------------------------------------------------------- SOLICITUDES DE BORRADO
+async function cargarBorrados(){
+  let h='';
+  for(const t of TABLAS_BORRADO){
+    const src = t.tabla==='faenas' ? 'v_registros' : t.tabla;
+    const {data,error}=await sb.from(src).select('*').eq('borrar_solicitado',true); if(error) return fallo(error);
+    if(!data.length) continue;
+    h+=`<div class="card"><b>${t.titulo}</b><table>${data.map(r=>`<tr><td>${
+      t.tabla==='faenas' ? `${fechaES(r.fecha)} · ${esc(r.trabajador)} · ${esc(r.parcela)} · ${esc(r.tipo_faena)} · ${hh(r.horas)} h ${r.validada?'(validada)':'(pendiente)'}`
+                         : t.tabla==='campanas' ? `${esc(nombreDe('parcelas',r.parcela_id))} · ${esc(nomCampana(r))} (${fechaES(r.fecha_inicio)} – ${r.fecha_fin?fechaES(r.fecha_fin):'en curso'})`
+                         : esc(t.tabla==='cultivos'?nomCultivo(r):r.nombre)}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="btn peligro mini" onclick="ejecutarBorrado('${t.tabla}',${r.id})">Borrar</button>
+      <button class="btn sec mini" onclick="mantener('${t.tabla}',${r.id})">Mantener</button></td></tr>`).join('')}</table></div>`;
+  }
+  $('listaBorrados').innerHTML = h || '<div class="card">No hay solicitudes de borrado.</div>';
+}
+async function ejecutarBorrado(tabla,id){
+  if(!confirm('¿Borrar definitivamente?')) return;
+  const {error}=await sb.from(tabla).delete().eq('id',id); if(error) return fallo(error);
+  if(M[tabla]) M[tabla]=M[tabla].filter(r=>r.id!==id);
+  rellenarSelects(); toast('Borrado'); cargarBorrados(); contadores();
+}
+async function mantener(tabla,id){
+  const {error}=await sb.from(tabla).update({borrar_solicitado:false}).eq('id',id); if(error) return fallo(error);
+  const r=(M[tabla]||[]).find(x=>x.id===id); if(r) r.borrar_solicitado=false;
+  toast('Se mantiene'); cargarBorrados(); contadores();
 }
 
 // ---------------------------------------------------------------- USUARIOS
-let usuarios=[];
 async function cargarUsuarios(){
   const {data,error}=await sb.from('perfiles').select('*').order('email'); if(error) return fallo(error);
-  usuarios=data;
-  $('listaUsuarios').innerHTML=`<table><tr><th>Email</th><th>Nombre</th><th>Rol</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
+  const optT = sel => `<option value="">— ninguno —</option>`+M.trabajadores.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.nombre)}</option>`).join('');
+  $('listaUsuarios').innerHTML=`<table><tr><th>Email</th><th>Nombre</th><th>Rol</th><th>Trabajador</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
     <td>${esc(u.email)}</td><td><input id="un_${u.id}" value="${esc(u.nombre)}"></td>
-    <td><select id="ur_${u.id}"><option value="encargado" ${u.rol==='encargado'?'selected':''}>encargado</option><option value="admin" ${u.rol==='admin'?'selected':''}>admin</option></select></td>
-    <td><input type="checkbox" id="ua_${u.id}" ${u.activo?'checked':''}></td>
+    <td><select id="ur_${u.id}">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.rol===k?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><select id="ut_${u.id}">${optT(u.trabajador_id)}</select></td>
+    <td class="c"><input type="checkbox" id="ua_${u.id}" ${u.activo?'checked':''}></td>
     <td><button class="btn sec mini" onclick="guardarUsuario('${u.id}')">Guardar</button></td></tr>`).join('')}</table>`;
 }
 async function guardarUsuario(id){
-  const fila={nombre:$('un_'+id).value.trim(), rol:$('ur_'+id).value, activo:$('ua_'+id).checked};
-  if(id===usuario.id && (fila.rol!=='admin'||!fila.activo)) return toast('No puedes quitarte a ti mismo el rol de admin', true);
+  const fila={nombre:$('un_'+id).value.trim(), rol:$('ur_'+id).value, trabajador_id:$('ut_'+id).value?Number($('ut_'+id).value):null, activo:$('ua_'+id).checked};
+  if(id===usuario.id && (fila.rol!=='admin'||!fila.activo)) return toast('No puedes quitarte a ti mismo el rol de administrador', true);
+  if(fila.rol==='usuario' && !fila.trabajador_id) toast('Aviso: un Usuario sin trabajador vinculado no podrá registrar faenas', true);
   const {error}=await sb.from('perfiles').update(fila).eq('id',id); if(error) return fallo(error);
   toast('Usuario actualizado');
 }
