@@ -137,7 +137,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
 <header>
   <button id="btnMenu" onclick="document.body.classList.toggle('menu-abierto')" aria-label="Menú">☰</button>
   <h1>🌱 AgroGestión A70</h1>
-  <small id="quien"></small>
+  <small id="quien"></small><small class="verApp" style="opacity:.6"></small>
   <button id="btnSalir" class="btn sec mini oculto" onclick="salir()">Salir</button>
 </header>
 <div id="velo" onclick="document.body.classList.remove('menu-abierto')"></div>
@@ -167,6 +167,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label>Contraseña<input type="password" id="lPass" required autocomplete="current-password"></label><br>
       <button class="btn" style="width:100%">Entrar</button>
     </form>
+    <p class="meta" style="text-align:center;margin-bottom:0">Versión <span class="verApp"></span></p>
   </section>
 
   <!-- FAENAS -->
@@ -399,6 +400,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
+const VERSION = '3.5 · 06/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1436,6 +1438,7 @@ async function guardarUsuario(id){
   toast('Usuario actualizado');
 }
 
+document.querySelectorAll('.verApp').forEach(e=>e.textContent='v'+VERSION);
 iniciar();
 </script>
 </body>
