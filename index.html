@@ -37,6 +37,9 @@ aside .badge{margin-left:auto;background:var(--ambar);color:#fff;border-radius:1
 main{margin-left:var(--menu);padding:68px 18px 90px;max-width:calc(1200px + var(--menu))}
 body.sin-sesion aside,body.sin-sesion #btnMenu{display:none!important}
 body.sin-sesion main{margin-left:0}
+body.solo-parte aside,body.solo-parte #btnMenu,body.solo-parte #velo{display:none!important}
+body.solo-parte main{margin-left:0;max-width:760px;margin:0 auto}
+.parte-ok{border-left:4px solid var(--verde2)}
 .card{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:14px;margin-bottom:12px}
 .fila{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .fila>label{flex:1 1 150px}
@@ -69,7 +72,11 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .horas-calc{font-size:15px;padding:8px 0;color:var(--verde);font-weight:600}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
 .linea{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}
-.linea select{flex:3}.linea input{flex:1;min-width:70px}
+.linea{flex-wrap:wrap}
+.linea select{flex:3 1 150px}.linea input{flex:1 1 70px;min-width:70px}.linea input.plaga{flex:2 1 140px}
+.linea .imp{font-size:13px;min-width:70px;text-align:right;padding-bottom:10px}
+tr.bajo td{background:#fde7e6}
+.tabla tr.clic{cursor:pointer}.tabla tr.clic:hover td{background:var(--claro)}
 .linea .u{font-size:13px;color:var(--gris);padding-bottom:10px;min-width:22px}
 table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
 th,td{padding:7px 8px;border-bottom:1px solid var(--borde);text-align:left;vertical-align:top}
@@ -89,6 +96,7 @@ tr.pendiente td{color:#8a8a8a;font-style:italic}
 .inactivo{opacity:.55}
 dialog{border:0;border-radius:12px;padding:0;max-width:600px;width:calc(100% - 20px)}
 dialog::backdrop{background:rgba(0,0,0,.35)}
+#dFactura,#dAlbaran{max-width:900px}
 dialog .cuerpo{padding:16px}
 dialog h2{margin:0 0 10px;font-size:18px}
 .pie{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
@@ -143,15 +151,24 @@ dialog h2{margin:0 0 10px;font-size:18px}
 <div id="velo" onclick="document.body.classList.remove('menu-abierto')"></div>
 
 <aside id="menu">
-  <button data-v="faenas" class="on">📋 <span id="mnFaenas">Faenas</span></button>
+  <button data-v="faenas" class="on">📋 <span id="mnFaenas">Diario</span></button>
   <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
+  <div class="grupo staff">Compras y existencias</div>
+  <button data-v="albaranes" class="staff">📦 Albaranes</button>
+  <button data-v="facturas" class="staff">🧾 Facturas de proveedores</button>
+  <button data-v="ajustes" class="staff">⚖️ Inventario y ajustes</button>
+  <button data-v="existencias" class="staff">📈 Existencias<span id="bdgStock" class="badge oculto" title="Productos bajo mínimo"></span></button>
   <div class="grupo staff">Informes en papel</div>
   <button data-v="pago" class="staff">💶 Pago semanal (todos)</button>
   <button data-v="semtrab" class="staff">👷 Semanal por trabajador</button>
+  <button data-v="cuaderno" class="staff">📗 Cuaderno de campo</button>
   <div class="grupo staff">Informes en pantalla</div>
   <button data-v="detalle" class="staff">🔎 Registros con filtros</button>
   <button data-v="informes" class="staff">📊 Costes agrupados</button>
   <button data-v="campanas" class="staff">🌾 Costes por campaña</button>
+  <button data-v="compras" class="staff">🛒 Compras anuales</button>
+  <button data-v="materias" class="staff">🧪 Materias activas aplicadas</button>
+  <button data-v="avisos" class="staff">⚠️ Avisos de límites<span id="bdgAvisos" class="badge oculto" title="Avisos este año"></span></button>
   <div class="grupo staff">Administración</div>
   <button data-v="maestros" class="staff">🗂️ Maestros y tarifas</button>
   <button data-v="borrados" class="admin">🗑️ Solicitudes de borrado<span id="bdgBorrar" class="badge oculto"></span></button>
@@ -170,9 +187,18 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <p class="meta" style="text-align:center;margin-bottom:0">Versión <span class="verApp"></span></p>
   </section>
 
+  <!-- PARTE DE TRABAJO (trabajadores) -->
+  <section id="v-parte" class="vista oculto">
+    <h2 class="tit">Parte de trabajo</h2>
+    <div class="card" style="font-size:15px">Mete un parte por cada trabajo que hagas. Puedes meter partes de <b>hoy y de los 7 días anteriores</b>.<br>
+      <b>Si te equivocas</b>, mete otro parte corregido del mismo día y escribe en <i>observaciones</i> que ese es el válido: el supervisor borrará el erróneo.</div>
+    <button class="btn" style="width:100%;padding:16px;font-size:18px" onclick="abrirFaena()">+ Nuevo parte de trabajo</button>
+    <div id="parteHechos" style="margin-top:16px"></div>
+  </section>
+
   <!-- FAENAS -->
   <section id="v-faenas" class="vista oculto">
-    <h2 class="tit" id="titFaenas">Faenas</h2>
+    <h2 class="tit" id="titFaenas">Diario</h2>
     <div class="card fila">
       <label>Desde<input type="date" id="ffDesde"></label>
       <label>Hasta<input type="date" id="ffHasta"></label>
@@ -248,6 +274,150 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <div id="cpRes"></div>
   </section>
 
+  <!-- ALBARANES -->
+  <section id="v-albaranes" class="vista oculto">
+    <h2 class="tit">Albaranes de compra</h2>
+    <div class="card fila">
+      <label>Desde<input type="date" id="alDesde"></label>
+      <label>Hasta<input type="date" id="alHasta"></label>
+      <label>Proveedor<select id="alProv"></select></label>
+      <label>Estado<select id="alEstado"><option value="">Todos</option><option value="pend">Sin facturar</option><option value="fact">Facturados</option></select></label>
+      <button class="btn sec" onclick="cargarAlbaranes()">Filtrar</button>
+      <button class="btn" onclick="abrirAlbaran()">+ Nuevo albarán</button>
+    </div>
+    <p class="aviso" style="margin-top:0">La mercancía entra en existencias en la fecha del albarán, y a partir de esa fecha se recalcula el precio medio ponderado. Importes sin IVA (base imponible).</p>
+    <div id="alLista" class="tabla"></div>
+  </section>
+
+  <!-- FACTURAS -->
+  <section id="v-facturas" class="vista oculto">
+    <h2 class="tit">Facturas de proveedores</h2>
+    <div class="card fila">
+      <label>Año<select id="fcAnio"></select></label>
+      <label>Proveedor<select id="fcProv"></select></label>
+      <button class="btn sec" onclick="cargarFacturas()">Filtrar</button>
+      <button class="btn" onclick="abrirFactura()">+ Nueva factura</button>
+    </div>
+    <div id="fcLista" class="tabla"></div>
+  </section>
+
+  <!-- INVENTARIO Y AJUSTES -->
+  <section id="v-ajustes" class="vista oculto">
+    <h2 class="tit">Inventario inicial y ajustes de existencias</h2>
+    <div class="card">
+      <div class="fila">
+        <label>Fecha<input type="date" id="ajFecha"></label>
+        <label>Producto<select id="ajProducto"></select></label>
+        <label>Tipo<select id="ajTipo" onchange="ajTipoCambio()">
+          <option>Inventario inicial</option><option>Regularización</option><option>Merma</option><option>Otro</option></select></label>
+      </div>
+      <div class="fila" id="ajRecuento">
+        <label>Existencias contadas<input type="number" step="0.001" inputmode="decimal" id="ajContadas"></label>
+        <button class="btn sec" onclick="ajCalcular()">Calcular diferencia</button>
+        <span id="ajInfo" class="aviso" style="flex:2 1 220px"></span>
+      </div>
+      <div class="fila">
+        <label>Movimiento<select id="ajSentido"><option value="1">Entrada (+)</option><option value="-1">Salida (−)</option></select></label>
+        <label>Cantidad<input type="number" step="0.001" min="0" inputmode="decimal" id="ajCantidad"></label>
+        <label>Precio €/ud (entradas)<input type="number" step="0.0001" min="0" inputmode="decimal" id="ajPrecio" placeholder="vacío = PMP"></label>
+        <label style="flex:2 1 220px">Motivo<input id="ajMotivo"></label>
+        <button class="btn" onclick="guardarAjuste()">Guardar ajuste</button>
+      </div>
+    </div>
+    <div class="card fila">
+      <label>Desde<input type="date" id="ajDesde"></label>
+      <label>Hasta<input type="date" id="ajHasta"></label>
+      <label>Producto<select id="ajFiltroProd"></select></label>
+      <button class="btn sec" onclick="cargarAjustes()">Filtrar</button>
+    </div>
+    <div id="ajLista" class="tabla"></div>
+  </section>
+
+  <!-- EXISTENCIAS -->
+  <section id="v-existencias" class="vista oculto">
+    <h2 class="tit no-print">Existencias</h2>
+    <div class="card fila no-print">
+      <label>A fecha<input type="date" id="exFecha"></label>
+      <label>Tipo de producto<select id="exTipo"><option value="">Todos</option><option>Fitosanitario</option><option>Fertilizante</option><option>Semilla/Planta</option><option>Otro</option></select></label>
+      <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="exConStock" checked>Solo con existencias</label>
+      <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="exBajo">Solo bajo mínimo</label>
+      <button class="btn" onclick="informeExistencias()">Ver</button>
+      <button class="btn sec" onclick="exportarCSV(informeExist)">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('existencias','portrait')">🖨️ Imprimir</button>
+    </div>
+    <div id="kpiExist" class="kpis no-print"></div>
+    <div id="exRes"></div>
+    <div id="exKardex" class="no-print" style="margin-top:14px"></div>
+  </section>
+
+  <!-- CUADERNO DE CAMPO -->
+  <section id="v-cuaderno" class="vista oculto">
+    <div class="no-print">
+      <h2 class="tit">Cuaderno de campo (tratamientos y abonados)</h2>
+      <div class="card fila">
+        <label>Desde<input type="date" id="ccDesde"></label>
+        <label>Hasta<input type="date" id="ccHasta"></label>
+        <label>Parcela<select id="ccParcela"></select></label>
+        <label style="flex:0 1 120px">Campaña (año)<input type="number" min="1900" max="2200" id="ccCampana" placeholder="todas"></label>
+        <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="ccValidados" checked>Solo validados</label>
+        <button class="btn" onclick="informeCuaderno()">Generar</button>
+        <button class="btn sec" onclick="imprimir('cuaderno','landscape')">🖨️ Imprimir</button>
+      </div>
+    </div>
+    <div id="ccHoja" class="hoja apaisado oculto"></div>
+  </section>
+
+  <!-- COMPRAS ANUALES -->
+  <section id="v-compras" class="vista oculto">
+    <h2 class="tit no-print">Compras anuales de productos</h2>
+    <div class="card fila no-print">
+      <label>Año<select id="cmAnio"></select></label>
+      <label>Según fecha de<select id="cmBase"><option value="albaran">Albarán</option><option value="factura">Factura</option></select></label>
+      <label>Proveedor<select id="cmProv"></select></label>
+      <label>Producto<select id="cmProd"></select></label>
+      <label>Agrupar por<select id="cmAgrupar"><option value="proveedor">Proveedor</option><option value="producto">Producto</option>
+        <option value="mes">Mes</option><option value="factura">Factura</option><option value="detalle">Detalle de líneas</option></select></label>
+      <button class="btn" onclick="informeCompras()">Generar</button>
+      <button class="btn sec" onclick="exportarCSV(informeComp)">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('compras','portrait')">🖨️ Imprimir</button>
+    </div>
+    <div id="kpiComp" class="kpis no-print"></div>
+    <div id="cmRes"></div>
+  </section>
+
+  <!-- MATERIAS ACTIVAS APLICADAS -->
+  <section id="v-materias" class="vista oculto">
+    <h2 class="tit no-print">Materias activas aplicadas</h2>
+    <div class="card fila no-print">
+      <label>Desde<input type="date" id="maDesde"></label>
+      <label>Hasta<input type="date" id="maHasta"></label>
+      <label style="flex:0 1 120px">Campaña (año)<input type="number" min="1900" max="2200" id="maCampana" placeholder="todas"></label>
+      <label>Parcela<select id="maParcela"></select></label>
+      <label>Tipo de materia<select id="maTipo"></select></label>
+      <label>Agrupar por<select id="maAgrupar"><option value="pcm">Parcela + campaña + materia</option><option value="pm">Parcela + materia</option><option value="m">Materia</option></select></label>
+      <button class="btn" onclick="informeMaterias()">Generar</button>
+      <button class="btn sec" onclick="exportarCSV(informeMat)">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('materias','landscape')">🖨️ Imprimir</button>
+    </div>
+    <p class="aviso no-print" style="margin-top:0">Solo registros validados. Kg de materia activa = cantidad × densidad (si es líquido) × % de la composición. Recuerda que en agricultura ecológica el cobre está limitado (28 kg/ha en 7 años).</p>
+    <div id="maRes"></div>
+  </section>
+
+  <!-- AVISOS DE LÍMITES -->
+  <section id="v-avisos" class="vista oculto">
+    <h2 class="tit no-print">Avisos de límites por ha y parcela</h2>
+    <div class="card fila no-print">
+      <label>Desde<input type="date" id="avDesde"></label>
+      <label>Hasta<input type="date" id="avHasta"></label>
+      <label>Parcela<select id="avParcela"></select></label>
+      <button class="btn" onclick="informeAvisos()">Ver</button>
+      <button class="btn sec" onclick="exportarCSV(informeAvi)">Exportar CSV</button>
+      <button class="btn sec" onclick="imprimir('avisos','landscape')">🖨️ Imprimir</button>
+    </div>
+    <p class="aviso no-print" style="margin-top:0">Límites que se definen en Maestros: en cada <b>producto</b> (dosis máxima por aplicación, nº máximo de aplicaciones y máximo por campaña, por ha) y en cada <b>materia activa</b> (kg/ha acumulados en la parcela en N años, p. ej. cobre 28 kg/ha en 7 años). Incluye registros pendientes de validar. Pulsa en un aviso para abrir el registro.</p>
+    <div id="avRes"></div>
+  </section>
+
   <!-- PAGO SEMANAL -->
   <section id="v-pago" class="vista oculto">
     <div class="no-print">
@@ -288,7 +458,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label>Agrupar por
         <select id="fiAgrupar">
           <option value="parcela">Parcela</option><option value="cultivo">Cultivo</option>
-          <option value="parcela_cultivo">Parcela + cultivo</option><option value="tipo_faena">Tipo de faena</option>
+          <option value="parcela_cultivo">Parcela + cultivo</option><option value="faena">Tipo de faena</option>
           <option value="mes">Mes</option><option value="campana">Campaña (año)</option><option value="trabajador">Trabajador</option>
           <option value="productos">Productos aplicados (cuaderno)</option>
         </select></label>
@@ -375,11 +545,60 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </form>
 </dialog>
 
+<!-- DIÁLOGO ALBARÁN -->
+<dialog id="dAlbaran">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="daTitulo">Albarán</h2>
+    <div class="fila">
+      <label>Proveedor<select id="daProv" onchange="facturasDeProveedor()"></select></label>
+      <label>Nº albarán<input id="daNum"></label>
+      <label>Fecha<input type="date" id="daFecha"></label>
+    </div>
+    <div class="fila">
+      <label>Factura<select id="daFactura"></select></label>
+      <label style="flex:2 1 200px">Notas<input id="daNotas"></label>
+    </div>
+    <div class="lineas"><h3>Líneas (base imponible, sin IVA)</h3><div id="daLineas"></div>
+      <button type="button" class="btn sec mini" onclick="addLineaAlb()">+ Línea</button></div>
+    <div id="daTotal" class="horas-calc"></div>
+    <div class="pie">
+      <button type="button" class="btn peligro oculto" id="daBorrar" onclick="borrarAlbaran()">Borrar</button>
+      <button type="button" class="btn aviso-btn oculto" id="daMarcar" onclick="marcarDoc('albaranes')">Solicitar borrado</button>
+      <button type="button" class="btn sec" onclick="dAlbaran.close()">Cancelar</button>
+      <button type="button" class="btn" id="daGuardar" onclick="guardarAlbaran()">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- DIÁLOGO FACTURA -->
+<dialog id="dFactura">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="dcTitulo">Factura</h2>
+    <div class="fila">
+      <label>Proveedor<select id="dcProv"></select></label>
+      <label>Nº factura del proveedor<input id="dcNum"></label>
+      <label>Fecha factura<input type="date" id="dcFecha"></label>
+    </div>
+    <div class="fila">
+      <label>Nuestro nº de factura<input id="dcInterno" placeholder="automático (AAAA/0001)"></label>
+      <label style="flex:2 1 200px">Notas<input id="dcNotas"></label>
+      <button type="button" class="btn" onclick="guardarFacturaCab()">Guardar datos</button>
+    </div>
+    <div id="dcDetalle"></div>
+    <div class="pie">
+      <button type="button" class="btn peligro oculto" id="dcBorrar" onclick="borrarFactura()">Borrar factura</button>
+      <button type="button" class="btn aviso-btn oculto" id="dcMarcar" onclick="marcarDoc('facturas')">Solicitar borrado</button>
+      <button type="button" class="btn sec" onclick="dFactura.close();cargarFacturas()">Cerrar</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- DIÁLOGO MAESTRO -->
 <dialog id="dMaestro">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2 id="dmTitulo"></h2>
     <div id="dmCampos"></div>
+    <div id="dmComposicion"></div>
     <div id="dmTarifas"></div>
     <div class="pie">
       <button type="button" class="btn peligro oculto" id="dmBorrar" onclick="borrarMaestro()">Borrar</button>
@@ -400,7 +619,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '3.5 · 06/12/2026';
+const VERSION = '6.1 · 07/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -465,15 +684,22 @@ async function iniciar(){
   $('quien').textContent = `${perfil.nombre||perfil.email} · ${ROLES[perfil.rol]}`;
   document.querySelectorAll('.staff').forEach(e=>e.classList.toggle('oculto', !esStaff));
   document.querySelectorAll('.admin').forEach(e=>e.classList.toggle('oculto', !esAdmin));
-  if(!esStaff){ $('mnFaenas').textContent='Mis faenas'; $('titFaenas').textContent='Mis faenas'; }
+  if(!esStaff) document.body.classList.add('solo-parte');
   try { await cargarMaestros(); } catch(e){ return fallo(e); }
   if(!esStaff && !perfil.trabajador_id) toast('Tu usuario no está vinculado a un trabajador: pide al administrador que lo vincule.', true);
   const d=new Date(); d.setDate(d.getDate()-30); $('ffDesde').value=ymd(d);
   const d2=new Date(); d2.setDate(d2.getDate()-14); $('rvDesde').value=ymd(d2);
   $('dtDesde').value=new Date().getFullYear()+'-01-01'; $('dtHasta').value=hoy();
+  const ini=new Date().getFullYear()+'-01-01';
+  for(const id of ['alDesde','ajDesde','ccDesde','maDesde','avDesde']) $(id).value=ini;
+  for(const id of ['ajHasta','ccHasta','maHasta','exFecha','ajFecha']) $(id).value=hoy();
+  $('avHasta').value=new Date().getFullYear()+'-12-31';
+  const anios=[]; for(let y=new Date().getFullYear()+1; y>=2020; y--) anios.push(`<option ${y===new Date().getFullYear()?'selected':''}>${y}</option>`);
+  $('fcAnio').innerHTML='<option value="">Todos</option>'+anios.join(''); $('cmAnio').innerHTML=anios.join('');
+  ajTipoCambio();
   $('fiDesde').value=new Date().getFullYear()+'-01-01'; $('fiHasta').value=hoy();
   rellenarViernes();
-  verVista(esStaff?'faenas':'faenas');
+  verVista(esStaff?'faenas':'parte');
   contadores();
 }
 
@@ -489,12 +715,21 @@ function verVista(v){
   if(v==='usuarios') cargarUsuarios();
   if(v==='borrados') cargarBorrados();
   if(v==='revision') cargarRevision();
+  if(v==='albaranes') cargarAlbaranes();
+  if(v==='facturas') cargarFacturas();
+  if(v==='ajustes') cargarAjustes();
+  if(v==='existencias') informeExistencias();
+  if(v==='avisos') informeAvisos();
 }
 function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else cargarFaenas(true); contadores(); }
 async function contadores(){
   if(!esStaff) return;
-  const {count} = await sb.from('faenas').select('id',{count:'exact',head:true}).eq('validada',false);
+  const {count} = await sb.from('diario').select('id',{count:'exact',head:true}).eq('validada',false);
   $('bdgPend').textContent=count||''; $('bdgPend').classList.toggle('oculto', !count);
+  const y=new Date().getFullYear(), av=await sb.rpc('avisos_limites',{p_desde:y+'-01-01', p_hasta:y+'-12-31'});
+  const nav=av.data?.length||0; $('bdgAvisos').textContent=nav||''; $('bdgAvisos').classList.toggle('oculto', !nav);
+  const bajos=(M.existencias||[]).filter(e=>e.activo && e.stock_minimo!=null && Number(e.stock)<Number(e.stock_minimo)).length;
+  $('bdgStock').textContent=bajos||''; $('bdgStock').classList.toggle('oculto', !bajos);
   if(esAdmin){
     let total=0;
     for(const t of TABLAS_BORRADO){ const r=await sb.from(t.tabla).select('id',{count:'exact',head:true}).eq('borrar_solicitado',true); total+=r.count||0; }
@@ -508,7 +743,7 @@ const DEF = {
     {k:'nombre',l:'Nombre',req:1},{k:'codigo',l:'Ref. SIGPAC / catastral'},
     {k:'superficie_ha',l:'Superficie (ha)',t:'number',d:4},{k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'}]},
   cultivos:{titulo:'Cultivos', campos:[{k:'nombre',l:'Cultivo',req:1},{k:'variedad',l:'Variedad'},{k:'notas',l:'Notas',t:'textarea'}]},
-  tipos_faena:{titulo:'Tipos de faena', campos:[{k:'nombre',l:'Nombre',req:1}]},
+  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1}]},
   trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['individual','Individual'],['manijero','Manijero (cuadrilla)']]},
     {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
@@ -517,13 +752,23 @@ const DEF = {
     tarifa:{tabla:'tarifas_maquina', fk:'maquina_id', valores:[{k:'euros_hora',l:'€/hora'}]}},
   productos:{titulo:'Productos', campos:[{k:'nombre',l:'Nombre comercial',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['Fitosanitario','Fitosanitario'],['Fertilizante','Fertilizante'],['Semilla/Planta','Semilla/Planta'],['Otro','Otro']]},
-    {k:'unidad',l:'Unidad (kg, L, ud…)',req:1},{k:'registro',l:'Nº registro'},{k:'notas',l:'Notas',t:'textarea'}],
-    tarifa:{tabla:'precios_producto', fk:'producto_id', valores:[{k:'euros_unidad',l:'€/unidad'}]}},
+    {k:'unidad',l:'Unidad (kg, L, ud…)',req:1},{k:'registro',l:'Nº registro'},
+    {k:'densidad',l:'Densidad kg/L (líquidos)',t:'number',d:4},{k:'plazo_seguridad',l:'Plazo de seguridad (días)',t:'number',d:0},
+    {k:'stock_minimo',l:'Stock mínimo',t:'number',d:3},
+    {k:'dosis_max_ha',l:'Límite: dosis máx. por aplicación (ud/ha)',t:'number',d:3},{k:'max_aplicaciones',l:'Límite: nº máx. aplicaciones por campaña',t:'number',d:0},
+    {k:'max_campana_ha',l:'Límite: máximo por campaña (ud/ha)',t:'number',d:3},{k:'notas',l:'Notas',t:'textarea'}],
+    tarifa:{tabla:'precios_producto', fk:'producto_id', titulo:'Precio manual (solo se usa si el producto no tiene compras ni inventario)', valores:[{k:'euros_unidad',l:'€/unidad'}]}},
+  tipos_materia:{titulo:'Tipos de materia activa', campos:[{k:'nombre',l:'Nombre',req:1}]},
+  materias_activas:{titulo:'Materias activas', campos:[{k:'nombre',l:'Materia activa',req:1},{k:'tipo_materia_id',l:'Tipo',t:'ref',ref:'tipos_materia'},
+    {k:'limite_kg_ha',l:'Límite kg/ha por parcela (vacío = sin límite)',t:'number',d:3},{k:'limite_anios',l:'…acumulado en (años)',t:'number',d:0,def:1},{k:'notas',l:'Notas',t:'textarea'}]},
+  proveedores:{titulo:'Proveedores', campos:[{k:'nombre',l:'Nombre',req:1},{k:'cif',l:'CIF / NIF'},{k:'telefono',l:'Teléfono'},{k:'email',l:'Email'},{k:'direccion',l:'Dirección'},{k:'notas',l:'Notas',t:'textarea'}]},
 };
 const TABLAS_BORRADO = [
-  {tabla:'faenas',titulo:'Registros de faena'},{tabla:'parcelas',titulo:'Parcelas'},{tabla:'cultivos',titulo:'Cultivos'},
-  {tabla:'tipos_faena',titulo:'Tipos de faena'},{tabla:'trabajadores',titulo:'Trabajadores'},
-  {tabla:'maquinas',titulo:'Maquinaria'},{tabla:'productos',titulo:'Productos'},{tabla:'campanas',titulo:'Campañas'}];
+  {tabla:'diario',titulo:'Diario'},{tabla:'parcelas',titulo:'Parcelas'},{tabla:'cultivos',titulo:'Cultivos'},
+  {tabla:'faenas',titulo:'Faenas'},{tabla:'trabajadores',titulo:'Trabajadores'},
+  {tabla:'maquinas',titulo:'Maquinaria'},{tabla:'productos',titulo:'Productos'},{tabla:'campanas',titulo:'Campañas'},
+  {tabla:'tipos_materia',titulo:'Tipos de materia activa'},{tabla:'materias_activas',titulo:'Materias activas'},
+  {tabla:'proveedores',titulo:'Proveedores'},{tabla:'albaranes',titulo:'Albaranes'},{tabla:'facturas',titulo:'Facturas'}];
 // Columnas de cada informe (para configurar su ancho en Maestros → Anchos de informes)
 const INFORMES = {
   pago:{titulo:'Pago semanal (folio vertical)', papel:190, cols:[['trabajador','Trabajador'],['total','Total €'],['horas','Horas'],
@@ -534,16 +779,27 @@ const INFORMES = {
   costes:{titulo:'Informes de costes (folio apaisado)', papel:277, cols:[['grupo','Agrupación (parcela, cultivo…)'],['registros','Registros'],['horas','Horas'],
     ['horas_persona','Horas-persona'],['horas_maquina','Horas máquina'],['salario','Salarios'],['coste_maquina','Maquinaria'],
     ['coste_productos','Productos'],['coste_total','Total'],['ha','Superficie ha (solo por parcela)'],['eha','€/ha (solo por parcela)']]},
-  cuaderno:{titulo:'Cuaderno de productos (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['parcela','Parcela'],['cultivo','Cultivo'],
-    ['tipo_faena','Faena'],['producto','Producto'],['tipo_producto','Tipo'],['registro','Nº registro'],['cantidad','Cantidad'],['unidad','Ud.'],['coste','Coste']]},
+  cuaderno:{titulo:'Costes · productos aplicados (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['parcela','Parcela'],['cultivo','Cultivo'],
+    ['faena','Faena'],['producto','Producto'],['tipo_producto','Tipo'],['registro','Nº registro'],['cantidad','Cantidad'],['unidad','Ud.'],['coste','Coste']]},
 };
 INFORMES.detalle = {titulo:'Registros con filtros (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['trabajador','Trabajador'],['personas','Nº pers.'],
-  ['parcela','Parcela'],['cultivo','Cultivo'],['tipo_faena','Faena'],['campana','Campaña'],['hini','Inicio'],['hfin','Fin'],['horas','Horas'],
+  ['parcela','Parcela'],['cultivo','Cultivo'],['faena','Faena'],['campana','Campaña'],['hini','Inicio'],['hfin','Fin'],['horas','Horas'],
   ['horas_persona','Horas-persona'],['maquina','Maquinaria'],['productos','Productos'],['cantidades','Cantidad'],['salario','Salario'],
   ['coste_maquina','Maquinaria €'],['coste_productos','Productos €'],['coste_total','Total €'],['estado','Estado']]};
 INFORMES.campanas = {titulo:'Costes por campaña (folio apaisado)', papel:277, cols:[['parcela','Parcela'],['cultivo','Cultivo / variedad'],['campana','Campaña'],
   ['inicio','Inicio'],['fin','Fin'],['registros','Registros'],['horas_persona','Horas-persona'],['horas_maquina','Horas máquina'],['salario','Salarios'],
   ['coste_maquina','Maquinaria'],['coste_productos','Productos'],['coste_total','Total'],['ha','Superficie ha'],['eha','€/ha']]};
+INFORMES.cuaderno_campo = {titulo:'Cuaderno de campo (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['parcela','Parcela'],['cultivo','Cultivo'],
+  ['superficie_ha','Sup. (ha)'],['faena','Faena'],['producto','Producto'],['registro','Nº registro'],['materias','Materias activas'],['plaga_motivo','Plaga / motivo'],
+  ['cantidad','Cantidad'],['dosis_ha','Dosis/ha'],['plazo_seguridad','P.S. (días)'],['fin_plazo','Fin plazo'],['trabajador','Aplicador'],['maquina','Maquinaria']]};
+INFORMES.avisos = {titulo:'Avisos de límites (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['parcela','Parcela'],['campana','Campaña'],['producto','Producto'],
+  ['limite','Límite'],['detalle','Detalle'],['trabajador','Trabajador'],['estado','Estado']]};
+INFORMES.existencias = {titulo:'Existencias (folio vertical)', papel:190, cols:[['producto','Producto'],['tipo','Tipo'],['unidad','Ud.'],['stock','Existencias'],
+  ['pmp','PMP €/ud'],['valor','Valor €'],['stock_minimo','Stock mínimo'],['aviso','Aviso']]};
+INFORMES.compras = {titulo:'Compras anuales (folio vertical)', papel:190, cols:[['grupo','Agrupación'],['fecha_albaran','Fecha albarán'],['proveedor','Proveedor'],
+  ['albaran','Albarán'],['factura','Factura'],['producto','Producto'],['lineas','Líneas'],['cantidad','Cantidad'],['unidad','Ud.'],['precio','Precio'],['importe','Importe']]};
+INFORMES.materias = {titulo:'Materias activas aplicadas (folio apaisado)', papel:277, cols:[['parcela','Parcela'],['campana','Campaña'],['materia','Materia activa'],
+  ['tipo_materia','Tipo'],['aplicaciones','Aplicaciones'],['kg','Kg materia activa'],['superficie_ha','Superficie ha'],['kg_ha','Kg/ha']]};
 const anchoCol = (inf,k) => Number((M.anchos_columnas||[]).find(a=>a.informe===inf && a.columna===k)?.ancho_mm) || null;
 // Abre una tabla aplicando los anchos configurados (en mm)
 function tablaIni(inf, keys){
@@ -556,16 +812,17 @@ const nomCultivo = c => c ? c.nombre + (c.variedad ? ' · '+c.variedad : '') : '
 const nombreDe = (t,id) => { const r=(M[t]||[]).find(x=>x.id==id); return r ? (t==='cultivos'?nomCultivo(r):r.nombre) : ''; };
 
 async function cargarMaestros(){
-  const tablas = [...Object.keys(DEF), 'peonadas', 'campanas'];
+  const tablas = [...Object.keys(DEF), 'peonadas', 'campanas', 'producto_materias'];
   M.anchos_columnas = await todo(()=>sb.from('anchos_columnas').select('*').order('informe'));
   await Promise.all(tablas.map(async t=>{
-    const ord = {peonadas:'desde', campanas:'fecha_inicio'}[t] || 'nombre';
+    const ord = {peonadas:'desde', campanas:'fecha_inicio', producto_materias:'id'}[t] || 'nombre';
     M[t] = await todo(()=>sb.from(t).select('*').order(ord, ord==='nombre'?{}:{ascending:false}));
   }));
   if(esStaff){
     for(const t of Object.keys(DEF)) if(DEF[t].tarifa){
       const tf=DEF[t].tarifa; M[tf.tabla] = await todo(()=>sb.from(tf.tabla).select('*').order('desde',{ascending:false}));
     }
+    await cargarExistencias();
   }
   rellenarSelects();
 }
@@ -580,7 +837,12 @@ function rellenarSelects(){
   for(const id of ['rvTrab','dtTrab','fiTrab']) $(id).innerHTML=opciones('trabajadores',true,'Todos');
   for(const id of ['rvParcela','dtParcela','cpParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
   for(const id of ['dtCultivo','cpCultivo']) $(id).innerHTML=opciones('cultivos',true,'Todos');
-  $('dtTipo').innerHTML=opciones('tipos_faena',true,'Todas');
+  $('dtTipo').innerHTML=opciones('faenas',true,'Todas');
+  for(const id of ['alProv','fcProv','cmProv']) $(id).innerHTML=opciones('proveedores',true,'Todos');
+  for(const id of ['ajFiltroProd','cmProd']) $(id).innerHTML=opciones('productos',true,'Todos');
+  $('ajProducto').innerHTML=opciones('productos',false,'— producto —');
+  for(const id of ['ccParcela','maParcela','avParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
+  $('maTipo').innerHTML=opciones('tipos_materia',true,'Todos');
   const v=$('stTrab').value; $('stTrab').innerHTML=opciones('trabajadores',true); if(v) $('stTrab').value=v;
 }
 function vigente(lista, fk, id, fecha){
@@ -602,7 +864,7 @@ function pintarMaestro(){
   const d=DEF[maestroActual], q=$('mBuscar').value.toLowerCase(), inact=$('mInactivos').checked;
   const filas = M[maestroActual].filter(r=>(inact||r.activo) && JSON.stringify(r).toLowerCase().includes(q));
   const cols = d.campos.filter(c=>c.t!=='textarea');
-  const val = (c,r)=> c.t==='number'&&r[c.k]!=null ? num(r[c.k],c.d) : c.t==='select' ? esc((c.ops.find(o=>o[0]===r[c.k])||[,r[c.k]])[1]) : esc(r[c.k]);
+  const val = (c,r)=> c.t==='ref' ? esc(nombreDe(c.ref,r[c.k])) : c.t==='number'&&r[c.k]!=null ? num(r[c.k],c.d) : c.t==='select' ? esc((c.ops.find(o=>o[0]===r[c.k])||[,r[c.k]])[1]) : esc(r[c.k]);
   let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${d.tarifa?`<th class="n">Tarifa actual</th>`:''}<th></th></tr>`;
   for(const r of filas){
     let tv='';
@@ -754,17 +1016,18 @@ async function borrarPeonada(id){
 }
 function editarMaestro(id){
   const d=DEF[maestroActual]; maestroEdit = id ? M[maestroActual].find(r=>r.id===id) : null;
-  const r = maestroEdit || {activo:true};
+  const r = maestroEdit || {activo:true, ...Object.fromEntries(d.campos.filter(c=>c.def!=null).map(c=>[c.k,c.def]))};
   $('dmTitulo').textContent = (id?'Editar':'Nuevo')+' · '+d.titulo;
   $('dmCampos').innerHTML = d.campos.map(c=>{
     const v = r[c.k] ?? '';
     if(c.t==='textarea') return `<label>${c.l}<textarea id="dm_${c.k}">${esc(v)}</textarea></label>`;
+    if(c.t==='ref') return `<label>${c.l}<select id="dm_${c.k}"><option value="">—</option>${M[c.ref].filter(x=>x.activo||x.id===v).map(x=>`<option value="${x.id}"${x.id===v?' selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`;
     if(c.t==='select') return `<label>${c.l}<select id="dm_${c.k}">${c.ops.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}</select></label>`;
     return `<label>${c.l}<input id="dm_${c.k}" ${c.t==='number'?'type="number" step="any" inputmode="decimal"':''} value="${esc(v)}" ${c.req?'required':''}></label>`;
   }).join('') + `<label class="chk"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`
     + (id?`<label class="chk"><input type="checkbox" id="dm_borrar" ${r.borrar_solicitado?'checked':''}>Solicitar borrado al administrador</label>`:'');
   $('dmBorrar').classList.toggle('oculto', !(esAdmin && id));
-  pintarTarifas();
+  pintarTarifas(); pintarComposicion();
   $('dMaestro').showModal();
 }
 function pintarTarifas(){
@@ -773,7 +1036,7 @@ function pintarTarifas(){
   const tf=d.tarifa, lista=M[tf.tabla].filter(t=>t[tf.fk]===maestroEdit.id);
   const vals=tf.valores.filter(v=>!v.solo || v.solo===maestroEdit.tipo);
   const act=lista[0]||{};
-  $('dmTarifas').innerHTML = `<h3 style="font-size:15px;color:var(--verde)">Histórico de tarifas</h3>
+  $('dmTarifas').innerHTML = `<h3 style="font-size:15px;color:var(--verde)">${tf.titulo||'Histórico de tarifas'}</h3>
     <table><tr><th>Desde</th>${vals.map(v=>`<th class="n">${v.l}</th>`).join('')}<th></th></tr>
     ${lista.map(t=>`<tr><td>${fechaES(t.desde)}</td>${vals.map(v=>`<td class="n">${t[v.k]!=null?num(t[v.k],4)+' €':'—'}</td>`).join('')}
       <td>${esAdmin?`<button class="x" title="Borrar" onclick="borrarTarifa(${t.id})">×</button>`:''}</td></tr>`).join('') || `<tr><td colspan="${vals.length+2}">Sin tarifas</td></tr>`}</table>
@@ -805,7 +1068,7 @@ async function guardarMaestro(){
   for(const c of d.campos){
     const v=$('dm_'+c.k).value.trim();
     if(c.req && !v) return toast('Falta: '+c.l, true);
-    fila[c.k] = v==='' ? null : (c.t==='number' ? Number(v) : v);
+    fila[c.k] = v==='' ? (c.def ?? null) : (c.t==='number'||c.t==='ref' ? Number(v) : v);
   }
   const q = maestroEdit ? sb.from(maestroActual).update(fila).eq('id',maestroEdit.id) : sb.from(maestroActual).insert(fila);
   const {data,error} = await q.select().single();
@@ -844,7 +1107,7 @@ function aplicarFiltros(q){
 }
 async function cargarFaenas(reset){
   if(reset){ pagina=0; filasFaenas=[]; }
-  const q = aplicarFiltros(sb.from('v_registros').select('*'))
+  const q = aplicarFiltros(sb.from('v_diario').select('*'))
     .order('fecha',{ascending:false}).order('hora_inicio',{ascending:false}).order('id',{ascending:false});
   const {data,error} = await q.range(pagina*TAM, pagina*TAM+TAM-1);
   if(error) return fallo(error);
@@ -861,7 +1124,7 @@ function tarjeta(f){
   return `<div class="card reg" id="reg_${f.id}">
     ${esStaff?`<input type="checkbox" class="selreg" value="${f.id}" ${f.validada?'disabled':''} title="Seleccionar">`:''}
     <div class="cuerpo-reg" onclick="abrirFaena(${f.id})">
-    <div class="cab"><span><b>${fechaES(f.fecha)}</b> · <span class="tipo">${esc(f.tipo_faena)}</span></span>
+    <div class="cab"><span><b>${fechaES(f.fecha)}</b> · <span class="tipo">${esc(f.faena)}</span></span>
       ${esStaff?`<span class="coste">${eur(f.salario)}</span>`:''}</div>
     <div>👷 <b>${esc(f.trabajador)}</b>${f.tipo_trabajador==='manijero'?` · cuadrilla de ${f.personas}`:''}
       · ${hora(f.hora_inicio)}–${hora(f.hora_fin)}${sigDia?' (+1 día)':''} · <b>${hh(f.horas)} h</b>${f.peonada?' · peonada':''}</div>
@@ -876,7 +1139,7 @@ function tarjeta(f){
 }
 async function resumenFaenas(){
   try{
-    const d=await todo(()=>aplicarFiltros(sb.from('v_registros').select('horas,salario,validada')));
+    const d=await todo(()=>aplicarFiltros(sb.from('v_diario').select('horas,salario,validada')));
     const h=d.reduce((s,f)=>s+Number(f.horas),0), c=d.filter(f=>f.validada).reduce((s,f)=>s+Number(f.salario),0);
     const p=d.filter(f=>!f.validada).length;
     $('kpiFaenas').innerHTML = `<div class="kpi"><b>${d.length}</b><span>registros</span></div>
@@ -892,12 +1155,12 @@ function validarSeleccion(){
   validar(ids);
 }
 async function validar(ids){
-  const {error}=await sb.from('faenas').update({validada:true}).in('id',ids);
+  const {error}=await sb.from('diario').update({validada:true}).in('id',ids);
   if(error) return fallo(error);
   toast(ids.length>1?`${ids.length} registros validados`:'Registro validado'); refrescarTrasFaena();
 }
 
-let faenaEdit=null;
+let faenaEdit=null, lineasOrig=[];
 function trabajadorSel(){ return M.trabajadores.find(t=>t.id==$('dfTrab').value); }
 function addProducto(fila={}){
   const div=document.createElement('div'); div.className='linea';
@@ -906,7 +1169,9 @@ function addProducto(fila={}){
   const u = id => (M.productos.find(p=>p.id==id)||{}).unidad||'';
   div.innerHTML = `<select><option value="">— producto —</option>${ops}</select>
     <input type="number" step="0.001" min="0" inputmode="decimal" placeholder="cantidad" value="${fila.cantidad??''}">
-    <span class="u">${esc(u(fila.producto_id))}</span><button type="button" class="x" title="Quitar">×</button>`;
+    <span class="u">${esc(u(fila.producto_id))}</span>
+    <input class="plaga" placeholder="plaga / motivo" value="${esc(fila.plaga_motivo)}">
+    <button type="button" class="x" title="Quitar">×</button>`;
   div.querySelector('select').onchange = e=>{ div.querySelector('.u').textContent=u(e.target.value); recalcular(); };
   div.querySelector('input').oninput = recalcular;
   div.querySelector('.x').onclick = ()=>{ div.remove(); recalcular(); };
@@ -918,7 +1183,7 @@ function leerProductos(){
     const id=d.querySelector('select').value, v=d.querySelector('input').value;
     if(!id && !v) continue;
     if(!id || !(Number(v)>0)) throw new Error('Revisa los productos: falta elegir o la cantidad no es válida');
-    out.push({producto_id:Number(id), cantidad:Number(v)});
+    out.push({producto_id:Number(id), cantidad:Number(v), plaga_motivo:d.querySelector('.plaga').value.trim()});
   }
   return out;
 }
@@ -950,11 +1215,17 @@ function recalcular(){
   if(tt) total+=h*pers*tt.euros_hora; else faltan.push('trabajador');
   const maq=$('dfMaq').value;
   if(maq){ const tm=vigente(M.tarifas_maquina,'maquina_id',maq,fecha); if(tm) total+=h*tm.euros_hora; else faltan.push('máquina'); }
+  const avisos=[];
   for(const d of $('lnProd').children){ const id=d.querySelector('select').value; if(!id) continue;
-    const pp=vigente(M.precios_producto,'producto_id',id,fecha); if(pp) total+=(Number(d.querySelector('input').value)||0)*pp.euros_unidad; else faltan.push('producto'); }
+    const ex=(M.existencias||[]).find(e=>e.producto_id==id), q=Number(d.querySelector('input').value)||0;
+    const precio = ex?.pmp!=null ? Number(ex.pmp) : vigente(M.precios_producto,'producto_id',id,fecha)?.euros_unidad;
+    if(precio!=null) total+=q*precio; else faltan.push('producto');
+    const yaContado=(lineasOrig||[]).filter(l=>l.producto_id==id).reduce((s2,l)=>s2+Number(l.cantidad),0);
+    if(ex && q>Number(ex.stock)+yaContado) avisos.push(`${nombreDe('productos',id)}: hay ${num(ex.stock,3)} ${ex.unidad}`); }
   $('dfCostes').innerHTML = `Coste estimado: <b>${eur(total)}</b>`
     + (manijero&&tt?.plus_dia?` + plus manijero ${eur(tt.plus_dia)} (una vez por día)`:'')
-    + (faltan.length?` · ⚠ sin tarifa: ${[...new Set(faltan)].join(', ')}`:'');
+    + (faltan.length?` · ⚠ sin tarifa: ${[...new Set(faltan)].join(', ')}`:'')
+    + (avisos.length?`<br>⚠ Existencias insuficientes: ${esc(avisos.join(' · '))}`:'');
 }
 // Al indicar fecha y parcela: si hay campaña, se pone su cultivo
 function asegurarOpcion(sel, t, id){
@@ -970,29 +1241,30 @@ function cultivoDeCampana(){
 });
 
 async function abrirFaena(id){
-  faenaEdit=null; $('lnProd').innerHTML='';
+  faenaEdit=null; lineasOrig=[]; $('lnProd').innerHTML='';
   if(!esStaff && !perfil.trabajador_id) return toast('Tu usuario no está vinculado a un trabajador', true);
   $('dfTrab').innerHTML = esStaff ? opciones('trabajadores',false,'— trabajador —') : opciones('trabajadores',true);
-  $('dfTipo').innerHTML=opciones('tipos_faena',false,'— faena —');
+  $('dfTipo').innerHTML=opciones('faenas',false,'— faena —');
   $('dfParcela').innerHTML=opciones('parcelas',false,'— parcela —');
   $('dfCultivo').innerHTML=opciones('cultivos',false,'(sin cultivo)');
   $('dfMaq').innerHTML=opciones('maquinas',false,'(sin maquinaria)');
   let f={fecha:hoy(), trabajador_id: esStaff?'':perfil.trabajador_id, personas:1, peonada:false};
   if(id){
     const [a,b] = await Promise.all([
-      sb.from('faenas').select('*').eq('id',id).single(),
-      sb.from('faena_productos').select('*').eq('faena_id',id).order('id')]);
+      sb.from('diario').select('*').eq('id',id).single(),
+      sb.from('diario_productos').select('*').eq('diario_id',id).order('id')]);
     if(a.error||b.error) return fallo(a.error||b.error);
     f=faenaEdit=a.data;
-    for(const [sel,t,k] of [['dfTrab','trabajadores','trabajador_id'],['dfTipo','tipos_faena','tipo_faena_id'],
+    for(const [sel,t,k] of [['dfTrab','trabajadores','trabajador_id'],['dfTipo','faenas','faena_id'],
         ['dfParcela','parcelas','parcela_id'],['dfCultivo','cultivos','cultivo_id'],['dfMaq','maquinas','maquina_id']]){
       if(f[k] && !$(sel).querySelector(`option[value="${f[k]}"]`)) $(sel).insertAdjacentHTML('beforeend',`<option value="${f[k]}">${esc(nombreDe(t,f[k]))}</option>`);
     }
-    b.data.forEach(l=>addProducto(l));
+    lineasOrig=b.data; b.data.forEach(l=>addProducto(l));
   }
-  $('dfTitulo').textContent = id ? 'Registro del '+fechaES(f.fecha) : 'Nuevo registro';
+  $('dfTitulo').textContent = id ? 'Registro del '+fechaES(f.fecha) : (esStaff ? 'Nuevo registro' : 'Nuevo parte de trabajo');
+  $('dfFecha').min = esStaff ? '' : sumarDias(hoy(),-7); $('dfFecha').max = esStaff ? '' : hoy();
   $('dfFecha').value=f.fecha; $('dfTrab').value=f.trabajador_id??''; $('dfPersonas').value=f.personas??1;
-  $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.tipo_faena_id??'';
+  $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
   const editable = esStaff || !id || !f.validada;
@@ -1023,30 +1295,46 @@ async function guardarFaena(){
     const pers = t.tipo==='manijero' ? parseInt($('dfPersonas').value,10) : 1;
     if(!(pers>=1)) throw new Error('Indica el número de personas de la cuadrilla');
     p={ id:faenaEdit?.id ?? null, fecha:$('dfFecha').value, trabajador_id:t.id, personas:pers,
-        parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, tipo_faena_id:$('dfTipo').value,
+        parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, faena_id:$('dfTipo').value,
         hora_inicio:$('dfIni').value, hora_fin:$('dfPeonada').checked?'':$('dfFin').value, peonada:$('dfPeonada').checked,
         maquina_id: t.tipo==='manijero' ? '' : $('dfMaq').value,
         superficie_ha:$('dfSup').value, observaciones:$('dfObs').value, productos:leerProductos() };
   }catch(e){ return toast(e.message, true); }
+  if(!esStaff && (p.fecha>hoy() || p.fecha<sumarDias(hoy(),-7))) return toast('Solo puedes meter partes de hoy o de los 7 días anteriores', true);
+  if(esStaff && p.productos.length){
+    const {data:avisos, error:e1} = await sb.rpc('comprobar_limites',{p});
+    if(e1) return fallo(e1);
+    if(avisos?.length && !confirm('⚠ Este registro supera límites:\n\n• '+avisos.join('\n• ')+'\n\n¿Guardar igualmente?')) return;
+  }
   $('dfGuardar').disabled=true;
-  const {error} = await sb.rpc('guardar_faena',{p});
+  const {error} = await sb.rpc('guardar_diario',{p});
   $('dfGuardar').disabled=false;
   if(error) return fallo(error);
-  $('dFaena').close(); toast(esStaff?'Registro guardado':'Registro guardado: pendiente de validar'); refrescarTrasFaena();
+  if(!esStaff){ $('dFaena').close(); toast('Parte guardado'); resumenParte(p); return; }
+  $('dFaena').close(); toast('Registro guardado'); refrescarTrasFaena();
+  if(esStaff && p.productos.length) cargarExistencias().then(contadores);
+}
+// Resumen de los partes metidos en esta sesión (el trabajador no puede consultar partes guardados)
+function resumenParte(p){
+  const fin = p.peonada ? minAHora(aMin(p.hora_inicio)+Math.round(peonadaHoras(p.fecha)*60)) : p.hora_fin;
+  const h = duracion(p.hora_inicio, fin)/60;
+  const prods = p.productos.map(x=>`${nombreDe('productos',x.producto_id)} ${num(x.cantidad,3)} ${(M.productos.find(z=>z.id==x.producto_id)||{}).unidad||''}`).join(', ');
+  $('parteHechos').insertAdjacentHTML('afterbegin', `<div class="card parte-ok">✅ <b>Parte guardado</b> · ${fechaES(p.fecha)} · ${esc(nombreDe('parcelas',p.parcela_id))} · ${esc(nombreDe('faenas',p.faena_id))}
+    <div class="meta">${p.hora_inicio}–${fin} · ${hh(h)} h${p.peonada?' (peonada)':''}${p.personas>1?` · ${p.personas} personas`:''}${p.maquina_id?' · 🚜 '+esc(nombreDe('maquinas',p.maquina_id)):''}${prods?' · 🧪 '+esc(prods):''}</div></div>`);
 }
 async function validarFaenaDialogo(){
-  const {error}=await sb.from('faenas').update({validada:!faenaEdit.validada}).eq('id',faenaEdit.id);
+  const {error}=await sb.from('diario').update({validada:!faenaEdit.validada}).eq('id',faenaEdit.id);
   if(error) return fallo(error);
   $('dFaena').close(); toast(faenaEdit.validada?'Validación retirada':'Registro validado'); refrescarTrasFaena();
 }
 async function marcarBorrarFaena(){
-  const {error}=await sb.from('faenas').update({borrar_solicitado:!faenaEdit.borrar_solicitado}).eq('id',faenaEdit.id);
+  const {error}=await sb.from('diario').update({borrar_solicitado:!faenaEdit.borrar_solicitado}).eq('id',faenaEdit.id);
   if(error) return fallo(error);
   $('dFaena').close(); toast(faenaEdit.borrar_solicitado?'Solicitud retirada':'Borrado solicitado al administrador'); refrescarTrasFaena();
 }
 async function borrarFaena(){
   if(!faenaEdit || !confirm('¿Borrar este registro definitivamente?')) return;
-  const {error}=await sb.from('faenas').delete().eq('id',faenaEdit.id);
+  const {error}=await sb.from('diario').delete().eq('id',faenaEdit.id);
   if(error) return fallo(error);
   $('dFaena').close(); toast('Registro borrado'); refrescarTrasFaena();
 }
@@ -1061,7 +1349,8 @@ function rellenarViernes(){
 }
 const cabeceraHoja = (titulo, linea) => `<h3>${titulo}</h3><div class="periodo">${linea}</div>`;
 function imprimir(vista, orientacion){
-  const hoja = $({pago:'pgHoja', semtrab:'stHoja', informes:'resInforme', detalle:'dtRes', campanas:'cpRes'}[vista]);
+  const hoja = $({pago:'pgHoja', semtrab:'stHoja', informes:'resInforme', detalle:'dtRes', campanas:'cpRes',
+                   existencias:'exRes', compras:'cmRes', materias:'maRes', cuaderno:'ccHoja', avisos:'avRes'}[vista]);
   if(hoja.classList.contains('oculto') || !hoja.innerHTML.trim()) return toast('Genera antes el informe', true);
   $('estiloPagina').textContent = `@page{size:A4 ${orientacion};margin:10mm}`;
   document.querySelectorAll('.vista').forEach(v=>v.classList.toggle('imprimible', v.id==='v-'+vista));
@@ -1071,7 +1360,7 @@ function imprimir(vista, orientacion){
 async function informePago(){
   const vie=$('pgViernes').value, sab=sumarDias(vie,-6);
   try{
-    const rows = await todo(()=>sb.from('v_registros').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,salario,validada')
+    const rows = await todo(()=>sb.from('v_diario').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,salario,validada')
                                   .gte('fecha',sab).lte('fecha',vie).order('trabajador'));
     const ok=rows.filter(r=>r.validada), pend=rows.length-ok.length;
     const dias=[...Array(7)].map((_,i)=>sumarDias(sab,i));
@@ -1101,14 +1390,14 @@ async function informeTrabajador(){
   const tid=$('stTrab').value, vie=$('stViernes').value, sab=sumarDias(vie,-6);
   if(!tid) return toast('Elige un trabajador', true);
   try{
-    const rows = await todo(()=>sb.from('v_registros').select('*').eq('trabajador_id',tid)
+    const rows = await todo(()=>sb.from('v_diario').select('*').eq('trabajador_id',tid)
                                   .gte('fecha',sab).lte('fecha',vie).order('fecha').order('hora_inicio').order('id'));
     const t=M.trabajadores.find(x=>x.id==tid);
     const ok=rows.filter(r=>r.validada);
     const sh=ok.reduce((s,r)=>s+Number(r.horas),0), ss=ok.reduce((s,r)=>s+Number(r.salario),0);
     const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+Number(r.horas),0);
     const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td>${esc(r.creado_por_nombre)}</td>
-          <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.tipo_faena)}</td>
+          <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
           <td class="n">${r.personas}</td><td class="c">${hora(r.hora_inicio)}</td><td class="c">${hora(r.hora_fin)}${aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''}</td>
           <td class="n">${hh(r.horas)}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
           <td class="n">${eur(r.salario)}</td>
@@ -1153,15 +1442,15 @@ async function generarInforme(){
   try{
     if(g==='productos'){
       const rows = await todo(()=>filtrosInforme(sb.from('v_productos_aplicados').select('*').order('fecha')));
-      informe={nombre:'productos_aplicados', cols:[['fecha','Fecha','f'],['parcela','Parcela'],['cultivo','Cultivo'],['tipo_faena','Faena'],
+      informe={nombre:'productos_aplicados', cols:[['fecha','Fecha','f'],['parcela','Parcela'],['cultivo','Cultivo'],['faena','Faena'],
         ['producto','Producto'],['tipo_producto','Tipo'],['registro','Nº registro'],['cantidad','Cantidad','n'],['unidad','Ud.'],['coste','Coste','e']],
         filas:rows, total:{coste:rows.reduce((s,r)=>s+Number(r.coste||0),0)}};
       $('kpiInforme').innerHTML=`<div class="kpi"><b>${rows.length}</b><span>aplicaciones</span></div><div class="kpi"><b>${eur(informe.total.coste)}</b><span>coste productos</span></div>`;
       return pintarInforme();
     }
-    const rows = await todo(()=>filtrosInforme(sb.from('v_registros').select('*')));
+    const rows = await todo(()=>filtrosInforme(sb.from('v_diario').select('*')));
     const clave = { parcela:r=>r.parcela, cultivo:r=>r.cultivo||'(sin cultivo)', parcela_cultivo:r=>r.parcela+' · '+(r.cultivo||'(sin cultivo)'),
-      tipo_faena:r=>r.tipo_faena, mes:r=>r.fecha.slice(0,7), trabajador:r=>r.trabajador, campana:r=>String(r.campana_numero) }[g];
+      faena:r=>r.faena, mes:r=>r.fecha.slice(0,7), trabajador:r=>r.trabajador, campana:r=>String(r.campana_numero) }[g];
     const CS=['horas','horas_persona','horas_maquina','salario','coste_maquina','coste_productos','coste_total'];
     const m=new Map();
     for(const r of rows){ const k=clave(r); const a=m.get(k)||{grupo:k,parcela_id:r.parcela_id,registros:0,...Object.fromEntries(CS.map(c=>[c,0]))};
@@ -1208,12 +1497,12 @@ function exportarCSV(inf=informe){
 let informeDet={cols:[],filas:[],nombre:'registros'};
 async function informeDetalle(){
   try{
-    const rows = await todo(()=>{ let x=sb.from('v_registros').select('*');
+    const rows = await todo(()=>{ let x=sb.from('v_diario').select('*');
       if($('dtDesde').value) x=x.gte('fecha',$('dtDesde').value);
       if($('dtHasta').value) x=x.lte('fecha',$('dtHasta').value);
       if($('dtParcela').value) x=x.eq('parcela_id',$('dtParcela').value);
       if($('dtCultivo').value) x=x.eq('cultivo_id',$('dtCultivo').value);
-      if($('dtTipo').value) x=x.eq('tipo_faena_id',$('dtTipo').value);
+      if($('dtTipo').value) x=x.eq('faena_id',$('dtTipo').value);
       if($('dtTrab').value) x=x.eq('trabajador_id',$('dtTrab').value);
       if($('dtCampana').value) x=x.eq('campana_numero',$('dtCampana').value);
       if($('dtEstado').value==='ok') x=x.eq('validada',true);
@@ -1223,14 +1512,14 @@ async function informeDetalle(){
       campana: textoCampanaReg(r), estado: r.validada?'Validada':'Pendiente',
       _clase: r.validada?'':'pendiente'}));
     const S=k=>filas.reduce((s,r)=>s+Number(r[k]||0),0);
-    const cols=[['fecha','Fecha','f'],['trabajador','Trabajador'],['personas','Nº pers.','n'],['parcela','Parcela'],['cultivo','Cultivo'],['tipo_faena','Faena'],
+    const cols=[['fecha','Fecha','f'],['trabajador','Trabajador'],['personas','Nº pers.','n'],['parcela','Parcela'],['cultivo','Cultivo'],['faena','Faena'],
       ['campana','Campaña'],['hini','Inicio'],['hfin','Fin'],['horas','Horas','n'],['horas_persona','Horas-persona','n'],['maquina','Maquinaria'],
       ['productos','Productos','p'],['cantidades','Cantidad','p'],['salario','Salario','e'],['coste_maquina','Maquinaria €','e'],
       ['coste_productos','Productos €','e'],['coste_total','Total €','e'],['estado','Estado']];
     const total={}; for(const k of ['horas','horas_persona','salario','coste_maquina','coste_productos','coste_total']) total[k]=S(k);
     informeDet={nombre:'registros', cols, filas, total};
     const desc=[ $('dtParcela').value&&'parcela '+nombreDe('parcelas',$('dtParcela').value), $('dtCultivo').value&&'cultivo '+nombreDe('cultivos',$('dtCultivo').value),
-      $('dtTipo').value&&'faena '+nombreDe('tipos_faena',$('dtTipo').value), $('dtTrab').value&&'trabajador '+nombreDe('trabajadores',$('dtTrab').value),
+      $('dtTipo').value&&'faena '+nombreDe('faenas',$('dtTipo').value), $('dtTrab').value&&'trabajador '+nombreDe('trabajadores',$('dtTrab').value),
       $('dtCampana').value&&'campaña '+$('dtCampana').value,
       $('dtEstado').selectedOptions[0].text.toLowerCase() ].filter(Boolean).join(' · ');
     $('kpiDet').innerHTML=`<div class="kpi"><b>${filas.length}</b><span>registros</span></div><div class="kpi"><b>${hh(total.horas)}</b><span>horas</span></div>
@@ -1246,7 +1535,7 @@ let informeCamp={cols:[],filas:[],nombre:'costes_campanas'};
 async function informeCampanas(){
   const par=$('cpParcela').value, cul=$('cpCultivo').value, sit=$('cpSituacion').value;
   try{
-    const rows = await todo(()=>{ let x=sb.from('v_registros').select('campana_id,campana_numero,parcela_id,parcela,horas_persona,horas_maquina,salario,coste_maquina,coste_productos,coste_total').eq('validada',true);
+    const rows = await todo(()=>{ let x=sb.from('v_diario').select('campana_id,campana_numero,parcela_id,parcela,horas_persona,horas_maquina,salario,coste_maquina,coste_productos,coste_total').eq('validada',true);
       if(par) x=x.eq('parcela_id',par); return x; });
     const CS=['horas_persona','horas_maquina','salario','coste_maquina','coste_productos','coste_total'];
     const ag=new Map();
@@ -1280,7 +1569,7 @@ async function informeCampanas(){
 let rev={filas:[], orden:'fecha', asc:false};
 async function cargarRevision(){
   try{
-    rev.filas = await todo(()=>{ let x=sb.from('v_registros').select('*');
+    rev.filas = await todo(()=>{ let x=sb.from('v_diario').select('*');
       if($('rvDesde').value) x=x.gte('fecha',$('rvDesde').value);
       if($('rvHasta').value) x=x.lte('fecha',$('rvHasta').value);
       if($('rvTrab').value) x=x.eq('trabajador_id',$('rvTrab').value);
@@ -1291,7 +1580,7 @@ async function cargarRevision(){
   }catch(e){ return fallo(e); }
   pintarRevision();
 }
-const ORD_REV = {campana:r=>String(r.campana_numero), fecha:r=>r.fecha+' '+r.hora_inicio, trabajador:r=>r.trabajador, parcela:r=>r.parcela, tipo_faena:r=>r.tipo_faena, estado:r=>r.validada?'1':'0'};
+const ORD_REV = {campana:r=>String(r.campana_numero), fecha:r=>r.fecha+' '+r.hora_inicio, trabajador:r=>r.trabajador, parcela:r=>r.parcela, faena:r=>r.faena, estado:r=>r.validada?'1':'0'};
 function ordenarRev(k){ if(rev.orden===k) rev.asc=!rev.asc; else { rev.orden=k; rev.asc=true; } pintarRevision(); }
 function optSel(t, val, vacio){
   return (vacio!==undefined?`<option value="">${vacio}</option>`:'') + M[t].filter(r=>r.activo || r.id===val)
@@ -1307,7 +1596,7 @@ function filaRev(r){
     <td><input type="number" min="1" step="1" data-k="personas" value="${r.personas}" ${man?'':'disabled'} style="width:58px"></td>
     <td><select data-k="parcela_id">${optSel('parcelas', r.parcela_id)}</select></td>
     <td><select data-k="cultivo_id">${optSel('cultivos', r.cultivo_id, '—')}</select></td>
-    <td><select data-k="tipo_faena_id">${optSel('tipos_faena', r.tipo_faena_id)}</select></td>
+    <td><select data-k="faena_id">${optSel('faenas', r.faena_id)}</select></td>
     <td class="c" title="${esc(textoCampanaReg(r))}">${r.campana_numero}${r.campana_id?'':'<small>*</small>'}</td>
     <td><input type="time" data-k="hora_inicio" value="${hora(r.hora_inicio)}"></td>
     <td class="c"><input type="checkbox" data-k="peonada" ${r.peonada?'checked':''}></td>
@@ -1327,7 +1616,7 @@ function pintarRevision(){
   const filas=[...rev.filas].sort((a,b)=>{ const c=String(f(a)).localeCompare(String(f(b)),'es'); return (rev.asc?c:-c) || a.id-b.id; });
   const th=(k,l)=>`<th class="ord" onclick="ordenarRev('${k}')">${l} ${rev.orden===k?(rev.asc?'▲':'▼'):'<span style="opacity:.3">▲▼</span>'}</th>`;
   $('rvTabla').innerHTML = `<table><tr><th><input type="checkbox" title="Seleccionar todos" onclick="document.querySelectorAll('.rvsel').forEach(c=>c.checked=this.checked)"></th>
-    ${th('fecha','Fecha')}${th('trabajador','Trabajador')}<th>Pers.</th>${th('parcela','Parcela')}<th>Cultivo</th>${th('tipo_faena','Faena')}${th('campana','Campaña')}
+    ${th('fecha','Fecha')}${th('trabajador','Trabajador')}<th>Pers.</th>${th('parcela','Parcela')}<th>Cultivo</th>${th('faena','Faena')}${th('campana','Campaña')}
     <th>Inicio</th><th>Peon.</th><th>Fin</th><th class="n">Horas</th><th>Máquina</th><th>Productos</th><th>Observaciones</th>${th('estado','Estado')}
     <th class="n">Salario</th><th></th></tr>${filas.map(filaRev).join('')}</table>`
     + (filas.length?'':'<p style="padding:10px">No hay registros con estos filtros.</p>');
@@ -1362,16 +1651,16 @@ async function guardarFilaRev(id){
   if(!g('fecha').value || !g('hora_inicio').value || (!g('peonada').checked && !g('hora_fin').value)) { toast('Faltan fecha u horas', true); return false; }
   if(duracion(g('hora_inicio').value, g('hora_fin').value)===0){ toast('La hora de fin no puede ser igual a la de inicio', true); return false; }
   const p={ id, fecha:g('fecha').value, trabajador_id:Number(g('trabajador_id').value), personas: t?.tipo==='manijero' ? parseInt(g('personas').value,10)||1 : 1,
-    parcela_id:g('parcela_id').value, cultivo_id:g('cultivo_id').value, tipo_faena_id:g('tipo_faena_id').value,
+    parcela_id:g('parcela_id').value, cultivo_id:g('cultivo_id').value, faena_id:g('faena_id').value,
     hora_inicio:g('hora_inicio').value, hora_fin:g('peonada').checked?'':g('hora_fin').value, peonada:g('peonada').checked,
     maquina_id: t?.tipo==='manijero' ? '' : g('maquina_id').value, observaciones:g('observaciones').value,
     superficie_ha: rev.filas.find(r=>r.id===id)?.superficie_ha ?? '' };   // sin "productos": se conservan
-  const {error}=await sb.rpc('guardar_faena',{p});
+  const {error}=await sb.rpc('guardar_diario',{p});
   if(error){ fallo(error); return false; }
   await recargarFilaRev(id); toast('Registro guardado'); return true;
 }
 async function recargarFilaRev(id){
-  const {data,error}=await sb.from('v_registros').select('*').eq('id',id).single(); if(error) return fallo(error);
+  const {data,error}=await sb.from('v_diario').select('*').eq('id',id).single(); if(error) return fallo(error);
   const i=rev.filas.findIndex(r=>r.id===id); rev.filas[i]=data;
   $('rv_'+id).outerHTML = filaRev(data);
   const p=rev.filas.filter(r=>!r.validada).length; $('rvInfo').textContent=`${rev.filas.length} registros · ${p} pendientes de validar`;
@@ -1380,14 +1669,14 @@ async function validarFilaRev(id){
   const tr=$('rv_'+id);
   if(tr.classList.contains('cambiado') && !(await guardarFilaRev(id))) return;
   const r=rev.filas.find(x=>x.id===id);
-  const {error}=await sb.from('faenas').update({validada:!r.validada}).eq('id',id); if(error) return fallo(error);
+  const {error}=await sb.from('diario').update({validada:!r.validada}).eq('id',id); if(error) return fallo(error);
   await recargarFilaRev(id); toast(r.validada?'Validación retirada':'Registro validado'); contadores();
 }
 async function validarSelRev(){
   const ids=[...document.querySelectorAll('.rvsel:checked')].map(c=>Number(c.value));
   if(!ids.length) return toast('Selecciona algún registro', true);
   if(document.querySelectorAll('#rvTabla tr.cambiado').length && !confirm('Hay filas modificadas sin guardar. ¿Validar igualmente (los cambios sin guardar se pierden)?')) return;
-  const {error}=await sb.from('faenas').update({validada:true}).in('id',ids); if(error) return fallo(error);
+  const {error}=await sb.from('diario').update({validada:true}).in('id',ids); if(error) return fallo(error);
   toast(`${ids.length} registro(s) validados`); cargarRevision(); contadores();
 }
 
@@ -1395,11 +1684,13 @@ async function validarSelRev(){
 async function cargarBorrados(){
   let h='';
   for(const t of TABLAS_BORRADO){
-    const src = t.tabla==='faenas' ? 'v_registros' : t.tabla;
+    const src = {diario:'v_diario', albaranes:'v_albaranes', facturas:'v_facturas'}[t.tabla] || t.tabla;
     const {data,error}=await sb.from(src).select('*').eq('borrar_solicitado',true); if(error) return fallo(error);
     if(!data.length) continue;
     h+=`<div class="card"><b>${t.titulo}</b><table>${data.map(r=>`<tr><td>${
-      t.tabla==='faenas' ? `${fechaES(r.fecha)} · ${esc(r.trabajador)} · ${esc(r.parcela)} · ${esc(r.tipo_faena)} · ${hh(r.horas)} h ${r.validada?'(validada)':'(pendiente)'}`
+      t.tabla==='diario' ? `${fechaES(r.fecha)} · ${esc(r.trabajador)} · ${esc(r.parcela)} · ${esc(r.faena)} · ${hh(r.horas)} h ${r.validada?'(validada)':'(pendiente)'}`
+                         : t.tabla==='albaranes' ? `${fechaES(r.fecha)} · ${esc(r.proveedor)} · albarán ${esc(r.numero)} · ${eur(r.importe)}${r.factura_id?' · facturado':''}`
+                         : t.tabla==='facturas' ? `${esc(r.numero_interno)} · ${fechaES(r.fecha)} · ${esc(r.proveedor)} · factura ${esc(r.numero)} · ${eur(r.total)} (sus albaranes quedarán sin facturar)`
                          : t.tabla==='campanas' ? `${esc(nombreDe('parcelas',r.parcela_id))} · ${esc(nomCampana(r))} (${fechaES(r.fecha_inicio)} – ${r.fecha_fin?fechaES(r.fecha_fin):'en curso'})`
                          : esc(t.tabla==='cultivos'?nomCultivo(r):r.nombre)}</td>
       <td style="white-space:nowrap;text-align:right"><button class="btn peligro mini" onclick="ejecutarBorrado('${t.tabla}',${r.id})">Borrar</button>
@@ -1409,6 +1700,7 @@ async function cargarBorrados(){
 }
 async function ejecutarBorrado(tabla,id){
   if(!confirm('¿Borrar definitivamente?')) return;
+  if(tabla==='facturas'){ const {data:f}=await sb.from('facturas').select('pdf_path').eq('id',id).single(); if(f?.pdf_path) await sb.storage.from('facturas').remove([f.pdf_path]); }
   const {error}=await sb.from(tabla).delete().eq('id',id); if(error) return fallo(error);
   if(M[tabla]) M[tabla]=M[tabla].filter(r=>r.id!==id);
   rellenarSelects(); toast('Borrado'); cargarBorrados(); contadores();
@@ -1436,6 +1728,437 @@ async function guardarUsuario(id){
   if(fila.rol==='usuario' && !fila.trabajador_id) toast('Aviso: un Usuario sin trabajador vinculado no podrá registrar faenas', true);
   const {error}=await sb.from('perfiles').update(fila).eq('id',id); if(error) return fallo(error);
   toast('Usuario actualizado');
+}
+
+
+// ---------------------------------------------------------------- COMPOSICIÓN DE PRODUCTOS
+function pintarComposicion(){
+  if(maestroActual!=='productos' || !maestroEdit){ $('dmComposicion').innerHTML = maestroActual==='productos'?'<p class="aviso">Guarda primero para añadir la composición.</p>':''; return; }
+  const lista=M.producto_materias.filter(c=>c.producto_id===maestroEdit.id).sort((a,b)=>b.porcentaje-a.porcentaje);
+  const suma=lista.reduce((s,c)=>s+Number(c.porcentaje),0);
+  $('dmComposicion').innerHTML = `<h3 style="font-size:15px;color:var(--verde)">Composición (materias activas)</h3>
+    <table><tr><th>Materia activa</th><th>Tipo</th><th class="n">%</th><th></th></tr>
+    ${lista.map(c=>{ const m=M.materias_activas.find(x=>x.id===c.materia_id)||{}; return `<tr><td>${esc(m.nombre)}</td><td>${esc(nombreDe('tipos_materia',m.tipo_materia_id))}</td>
+      <td class="n">${num(c.porcentaje,3)} %</td><td><button type="button" class="x" title="Quitar" onclick="quitarComposicion(${c.id})">×</button></td></tr>`; }).join('')
+      || '<tr><td colspan="4">Sin materias activas</td></tr>'}
+    ${lista.length?`<tr class="total"><td colspan="2">Total</td><td class="n">${num(suma,3)} %</td><td></td></tr>`:''}</table>
+    <div class="fila" style="margin-top:8px"><label>Materia activa<select id="cmpMateria"><option value="">—</option>${M.materias_activas.filter(m=>m.activo)
+      .map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select></label>
+      <label style="flex:0 1 110px">%<input type="number" step="0.001" min="0" max="100" inputmode="decimal" id="cmpPorc"></label>
+      <button type="button" class="btn sec" onclick="addComposicion()">Añadir</button></div>
+    ${M.materias_activas.length?'':'<p class="aviso">Da de alta antes las materias activas en Maestros → Materias activas.</p>'}`;
+}
+async function addComposicion(){
+  const mid=Number($('cmpMateria').value), p=Number($('cmpPorc').value);
+  if(!mid || !(p>0 && p<=100)) return toast('Elige materia activa y un % entre 0 y 100', true);
+  const {error}=await sb.from('producto_materias').upsert({producto_id:maestroEdit.id, materia_id:mid, porcentaje:p},{onConflict:'producto_id,materia_id'});
+  if(error) return fallo(error);
+  M.producto_materias=await todo(()=>sb.from('producto_materias').select('*').order('id')); pintarComposicion(); toast('Composición guardada');
+}
+async function quitarComposicion(id){
+  const {error}=await sb.from('producto_materias').delete().eq('id',id);
+  if(error) return fallo(error.code==='42501'||error.message.includes('policy')?{message:'Solo el administrador puede quitar materias de la composición'}:error);
+  M.producto_materias=M.producto_materias.filter(c=>c.id!==id); pintarComposicion();
+}
+
+// ---------------------------------------------------------------- EXISTENCIAS (datos)
+async function cargarExistencias(){
+  try{ M.existencias = await todo(()=>sb.from('v_existencias').select('*').order('producto')); }catch(e){ M.existencias=[]; }
+}
+const anioActual = () => String(new Date().getFullYear());
+
+// ---------------------------------------------------------------- ALBARANES
+let albEdit=null, albDesdeFactura=null;
+async function cargarAlbaranes(){
+  try{
+    const rows=await todo(()=>{ let x=sb.from('v_albaranes').select('*');
+      if($('alDesde').value) x=x.gte('fecha',$('alDesde').value); if($('alHasta').value) x=x.lte('fecha',$('alHasta').value);
+      if($('alProv').value) x=x.eq('proveedor_id',$('alProv').value);
+      if($('alEstado').value==='pend') x=x.is('factura_id',null); if($('alEstado').value==='fact') x=x.not('factura_id','is',null);
+      return x.order('fecha',{ascending:false}).order('id',{ascending:false}); });
+    const tot=rows.reduce((s,r)=>s+Number(r.importe),0);
+    $('alLista').innerHTML = `<table><tr><th>Fecha</th><th>Proveedor</th><th>Nº albarán</th><th class="n">Líneas</th><th class="n">Importe</th><th>Factura</th><th></th></tr>
+      ${rows.map(r=>`<tr class="clic" onclick="abrirAlbaran(${r.id})"><td>${fechaES(r.fecha)}</td><td>${esc(r.proveedor)}</td><td>${esc(r.numero)}</td>
+        <td class="n">${r.lineas}</td><td class="n">${eur(r.importe)}${r.sin_precio?'<div class="aviso">⚠ líneas sin precio</div>':''}</td>
+        <td>${r.factura_id?`${esc(r.numero_interno)} · ${esc(r.factura)}`:'<span class="etq pend">Sin facturar</span>'}${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}</td>
+        <td><button class="btn sec mini">Abrir</button></td></tr>`).join('')}
+      <tr class="total"><td colspan="4">TOTAL (${rows.length} albaranes)</td><td class="n">${eur(tot)}</td><td colspan="2"></td></tr></table>`
+      + (rows.length?'':'<p style="padding:10px">No hay albaranes con estos filtros.</p>');
+  }catch(e){ fallo(e); }
+}
+async function facturasDeProveedor(sel){
+  const pid=$('daProv').value;
+  let ops='<option value="">(sin facturar)</option>';
+  if(pid){ const {data}=await sb.from('facturas').select('id,numero,numero_interno,fecha').eq('proveedor_id',pid).order('fecha',{ascending:false});
+    ops+=(data||[]).map(f=>`<option value="${f.id}">${esc(f.numero_interno)} · ${esc(f.numero)} (${fechaES(f.fecha)})</option>`).join(''); }
+  $('daFactura').innerHTML=ops; if(sel) $('daFactura').value=sel;
+}
+function addLineaAlb(l={}){
+  const div=document.createElement('div'); div.className='linea';
+  const u = id => (M.productos.find(p=>p.id==id)||{}).unidad||'';
+  div.innerHTML = `<select><option value="">— producto —</option>${M.productos.filter(r=>r.activo||r.id===l.producto_id)
+      .map(r=>`<option value="${r.id}" ${r.id===l.producto_id?'selected':''}>${esc(r.nombre)}</option>`).join('')}</select>
+    <input type="number" step="0.001" min="0" inputmode="decimal" placeholder="cantidad" class="q" value="${l.cantidad??''}">
+    <span class="u">${esc(u(l.producto_id))}</span>
+    <input type="number" step="0.0001" min="0" inputmode="decimal" placeholder="precio €/ud" class="pr" value="${l.precio??''}">
+    <span class="imp"></span><button type="button" class="x" title="Quitar">×</button>`;
+  div.querySelector('select').onchange=e=>{ div.querySelector('.u').textContent=u(e.target.value); totalAlb(); };
+  div.querySelectorAll('input').forEach(i=>i.oninput=totalAlb);
+  div.querySelector('.x').onclick=()=>{ div.remove(); totalAlb(); };
+  $('daLineas').appendChild(div); totalAlb();
+}
+function totalAlb(){
+  let t=0, sin=0;
+  for(const d of $('daLineas').children){ const q=Number(d.querySelector('.q').value)||0, p=d.querySelector('.pr').value;
+    const imp = p===''?null:q*Number(p); d.querySelector('.imp').textContent = imp==null?'':eur(imp); if(imp==null){ if(q) sin++; } else t+=imp; }
+  $('daTotal').textContent = `Total albarán: ${eur(t)}` + (sin?` · ${sin} línea(s) sin precio (se valorarán al PMP)`:'');
+}
+async function abrirAlbaran(id, preset={}){
+  albEdit=null; albDesdeFactura=preset.desdeFactura||null; $('daLineas').innerHTML='';
+  $('daProv').innerHTML=opciones('proveedores',!!id,'— proveedor —');
+  let a={fecha:hoy(), proveedor_id:preset.proveedor_id||'', factura_id:preset.factura_id||''};
+  if(id){
+    const [x,y]=await Promise.all([sb.from('albaranes').select('*').eq('id',id).single(), sb.from('albaran_lineas').select('*').eq('albaran_id',id).order('id')]);
+    if(x.error||y.error) return fallo(x.error||y.error);
+    a=albEdit=x.data; y.data.forEach(l=>addLineaAlb(l));
+  } else addLineaAlb();
+  $('daTitulo').textContent = id ? `Albarán ${a.numero}` : 'Nuevo albarán';
+  $('daProv').value=a.proveedor_id??''; $('daNum').value=a.numero??''; $('daFecha').value=a.fecha; $('daNotas').value=a.notas??'';
+  $('daProv').disabled = !!preset.proveedor_id;
+  await facturasDeProveedor(a.factura_id);
+  $('daBorrar').classList.toggle('oculto', !(id && esAdmin));
+  $('daMarcar').classList.toggle('oculto', !(id && !esAdmin));
+  $('daMarcar').textContent = a.borrar_solicitado?'Quitar solicitud de borrado':'Solicitar borrado';
+  totalAlb(); $('dAlbaran').showModal();
+}
+async function guardarAlbaran(){
+  const lineas=[];
+  for(const d of $('daLineas').children){ const pid=d.querySelector('select').value, q=d.querySelector('.q').value, p=d.querySelector('.pr').value;
+    if(!pid && !q && !p) continue;
+    if(!pid || !(Number(q)>0)) return toast('Revisa las líneas: falta producto o cantidad', true);
+    lineas.push({producto_id:Number(pid), cantidad:Number(q), precio:p===''?'':Number(p)}); }
+  if(!$('daProv').value || !$('daNum').value.trim() || !$('daFecha').value) return toast('Proveedor, nº de albarán y fecha son obligatorios', true);
+  if(!lineas.length) return toast('Añade al menos una línea', true);
+  const p={id:albEdit?.id??null, proveedor_id:$('daProv').value, numero:$('daNum').value.trim(), fecha:$('daFecha').value,
+           factura_id:$('daFactura').value, notas:$('daNotas').value, lineas};
+  $('daGuardar').disabled=true; const {error}=await sb.rpc('guardar_albaran',{p}); $('daGuardar').disabled=false;
+  if(error) return fallo(error.code==='23505'?{message:'Ya existe un albarán con ese número para ese proveedor'}:error);
+  $('dAlbaran').close(); toast('Albarán guardado');
+  await cargarExistencias(); contadores();
+  if(albDesdeFactura) pintarFacturaDetalle(); else cargarAlbaranes();
+}
+async function borrarAlbaran(){
+  if(!albEdit || !confirm('¿Borrar este albarán y sus líneas? Las existencias y precios se recalcularán.')) return;
+  const {error}=await sb.from('albaranes').delete().eq('id',albEdit.id); if(error) return fallo(error);
+  $('dAlbaran').close(); toast('Albarán borrado'); await cargarExistencias(); contadores();
+  if(albDesdeFactura) pintarFacturaDetalle(); else cargarAlbaranes();
+}
+async function marcarDoc(tabla){
+  const doc = tabla==='albaranes' ? albEdit : factEdit;
+  const {error}=await sb.from(tabla).update({borrar_solicitado:!doc.borrar_solicitado}).eq('id',doc.id); if(error) return fallo(error);
+  toast(doc.borrar_solicitado?'Solicitud retirada':'Borrado solicitado al administrador'); contadores();
+  if(tabla==='albaranes'){ $('dAlbaran').close(); albDesdeFactura?pintarFacturaDetalle():cargarAlbaranes(); }
+  else { $('dFactura').close(); cargarFacturas(); }
+}
+
+// ---------------------------------------------------------------- FACTURAS
+let factEdit=null;
+async function cargarFacturas(){
+  try{
+    const rows=await todo(()=>{ let x=sb.from('v_facturas').select('*');
+      const y=$('fcAnio').value; if(y) x=x.gte('fecha',y+'-01-01').lte('fecha',y+'-12-31');
+      if($('fcProv').value) x=x.eq('proveedor_id',$('fcProv').value);
+      return x.order('fecha',{ascending:false}).order('id',{ascending:false}); });
+    const tot=rows.reduce((s,r)=>s+Number(r.total),0);
+    $('fcLista').innerHTML = `<table><tr><th>Nuestro nº</th><th>Fecha</th><th>Proveedor</th><th>Nº factura</th><th class="n">Albaranes</th><th class="n">Base imponible</th><th></th></tr>
+      ${rows.map(r=>`<tr class="clic" onclick="abrirFactura(${r.id})"><td><b>${esc(r.numero_interno)}</b></td><td>${fechaES(r.fecha)}</td><td>${esc(r.proveedor)}</td>
+        <td>${esc(r.numero)}${r.pdf_path?' 📎':''}</td><td class="n">${r.albaranes}</td><td class="n">${eur(r.total)}${r.sin_precio?'<div class="aviso">⚠ líneas sin precio</div>':''}</td>
+        <td>${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}<button class="btn sec mini">Abrir</button></td></tr>`).join('')}
+      <tr class="total"><td colspan="5">TOTAL (${rows.length} facturas)</td><td class="n">${eur(tot)}</td><td></td></tr></table>`
+      + (rows.length?'':'<p style="padding:10px">No hay facturas con estos filtros.</p>');
+  }catch(e){ fallo(e); }
+}
+async function abrirFactura(id){
+  factEdit=null;
+  $('dcProv').innerHTML=opciones('proveedores',!!id,'— proveedor —');
+  let f={fecha:hoy()};
+  if(id){ const {data,error}=await sb.from('facturas').select('*').eq('id',id).single(); if(error) return fallo(error); f=factEdit=data; }
+  $('dcTitulo').textContent = id ? `Factura ${f.numero_interno}` : 'Nueva factura';
+  $('dcProv').value=f.proveedor_id??''; $('dcNum').value=f.numero??''; $('dcFecha').value=f.fecha; $('dcInterno').value=f.numero_interno??''; $('dcNotas').value=f.notas??'';
+  $('dcBorrar').classList.toggle('oculto', !(id && esAdmin)); $('dcMarcar').classList.toggle('oculto', !(id && !esAdmin));
+  $('dcMarcar').textContent = f.borrar_solicitado?'Quitar solicitud de borrado':'Solicitar borrado';
+  await pintarFacturaDetalle();
+  $('dFactura').showModal();
+}
+async function guardarFacturaCab(){
+  const fila={proveedor_id:Number($('dcProv').value)||null, numero:$('dcNum').value.trim(), fecha:$('dcFecha').value||null,
+              numero_interno:$('dcInterno').value.trim()||null, notas:$('dcNotas').value.trim()||null};
+  if(!fila.proveedor_id || !fila.numero || !fila.fecha) return toast('Proveedor, nº de factura y fecha son obligatorios', true);
+  const q = factEdit ? sb.from('facturas').update(fila).eq('id',factEdit.id) : sb.from('facturas').insert(fila);
+  const {data,error}=await q.select().single();
+  if(error) return fallo(error.code==='23505'?{message:'Ya existe esa factura (mismo proveedor y nº, o mismo nº interno)'}:error);
+  factEdit=data; $('dcInterno').value=data.numero_interno; $('dcTitulo').textContent=`Factura ${data.numero_interno}`;
+  $('dcBorrar').classList.toggle('oculto', !esAdmin); $('dcMarcar').classList.toggle('oculto', esAdmin);
+  toast('Factura guardada'); pintarFacturaDetalle();
+}
+async function pintarFacturaDetalle(){
+  if(!factEdit){ $('dcDetalle').innerHTML='<p class="aviso">Guarda los datos de la factura para añadirle albaranes y el PDF.</p>'; return; }
+  const [inc, pend] = await Promise.all([
+    sb.from('v_compras').select('*').eq('factura_id',factEdit.id).order('fecha_albaran').order('id'),
+    sb.from('v_albaranes').select('*').eq('proveedor_id',factEdit.proveedor_id).is('factura_id',null).order('fecha')]);
+  if(inc.error||pend.error) return fallo(inc.error||pend.error);
+  $('dcProv').disabled = inc.data.length>0;
+  const tot=inc.data.reduce((s,l)=>s+Number(l.importe||0),0), sin=inc.data.filter(l=>l.precio==null).length;
+  const porAlb=new Map(); inc.data.forEach(l=>{ if(!porAlb.has(l.albaran_id)) porAlb.set(l.albaran_id,[]); porAlb.get(l.albaran_id).push(l); });
+  $('dcDetalle').innerHTML = `<div class="fila" style="margin-top:12px;align-items:center;background:var(--claro);border-radius:8px;padding:8px 10px">
+      <b style="font-size:14px">📎 PDF de la factura:</b>
+      ${factEdit.pdf_path ? `<button type="button" class="btn mini" onclick="verPdf()">Ver PDF</button>
+        ${esAdmin?'<button type="button" class="btn sec mini" onclick="quitarPdf()">Quitar</button>':''}` : '<span class="meta">sin adjuntar</span>'}
+      <label style="flex:1 1 220px"><input type="file" id="dcPdf" accept="application/pdf"></label>
+      <button type="button" class="btn sec mini" onclick="subirPdf()">${factEdit.pdf_path?'Sustituir PDF':'Subir PDF'}</button></div>
+    <h3 style="font-size:15px;color:var(--verde);margin-top:14px">Líneas de la factura</h3>
+    <div class="tabla"><table><tr><th>Albarán</th><th>Fecha alb.</th><th>Producto</th><th class="n">Cantidad</th><th class="n">Precio</th><th class="n">Importe</th><th></th></tr>
+    ${[...porAlb.values()].map(ls=>ls.map((l,i)=>`<tr><td>${i?'':`<b>${esc(l.albaran)}</b>`}</td><td>${i?'':fechaES(l.fecha_albaran)}</td><td>${esc(l.producto)}</td>
+      <td class="n">${num(l.cantidad,3)} ${esc(l.unidad)}</td><td class="n">${l.precio==null?'<span class="aviso">sin precio</span>':num(l.precio,4)+' €'}</td><td class="n">${eur(l.importe)}</td>
+      <td style="white-space:nowrap">${i?'':`<button type="button" class="btn sec mini" onclick="abrirAlbaran(${l.albaran_id},{desdeFactura:true})">Editar</button>
+        <button type="button" class="btn sec mini" onclick="quitarAlbaranFactura(${l.albaran_id})">Quitar</button>`}</td></tr>`).join('')).join('')
+      || '<tr><td colspan="7">Sin albaranes</td></tr>'}
+    <tr class="total"><td colspan="5">TOTAL BASE IMPONIBLE${sin?` (⚠ ${sin} línea(s) sin precio)`:''}</td><td class="n">${eur(tot)}</td><td></td></tr></table></div>
+    <h3 style="font-size:15px;color:var(--verde);margin-top:14px">Albaranes de ${esc(nombreDe('proveedores',factEdit.proveedor_id))} pendientes de facturar</h3>
+    ${pend.data.length ? `<div class="tabla"><table>${pend.data.map(a=>`<tr><td><input type="checkbox" class="pendAlb" value="${a.id}"></td><td>${esc(a.numero)}</td>
+      <td>${fechaES(a.fecha)}</td><td class="n">${a.lineas} líneas</td><td class="n">${eur(a.importe)}</td></tr>`).join('')}</table></div>
+      <div class="fila" style="margin-top:6px"><button type="button" class="btn mini" onclick="anadirAlbaranesFactura()">Añadir seleccionados a la factura</button></div>`
+      : '<p class="meta">No hay albaranes pendientes de este proveedor.</p>'}
+    <div class="fila" style="margin-top:8px"><button type="button" class="btn sec" onclick="abrirAlbaran(null,{proveedor_id:factEdit.proveedor_id,factura_id:factEdit.id,desdeFactura:true})">+ Nuevo albarán en esta factura</button></div>`;
+}
+async function subirPdf(){
+  const f=$('dcPdf').files[0];
+  if(!f) return toast('Elige el archivo PDF', true);
+  if(f.type!=='application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) return toast('El archivo debe ser un PDF', true);
+  if(f.size>10*1024*1024) return toast('El PDF ocupa más de 10 MB', true);
+  const ruta=`${(factEdit.numero_interno||'factura').replace(/[^0-9A-Za-z_-]/g,'-')}_${factEdit.id}_${Date.now()}.pdf`;
+  toast('Subiendo PDF…');
+  const {error}=await sb.storage.from('facturas').upload(ruta, f, {contentType:'application/pdf', upsert:false});
+  if(error) return fallo(error);
+  const anterior=factEdit.pdf_path;
+  const {data,error:e2}=await sb.from('facturas').update({pdf_path:ruta}).eq('id',factEdit.id).select().single();
+  if(e2) return fallo(e2);
+  if(anterior) await sb.storage.from('facturas').remove([anterior]);
+  factEdit=data; toast('PDF adjuntado'); pintarFacturaDetalle();
+}
+async function verPdf(){
+  const w=window.open('', '_blank');
+  const {data,error}=await sb.storage.from('facturas').createSignedUrl(factEdit.pdf_path, 600);
+  if(error){ w?.close(); return fallo(error); }
+  if(w) w.location.href=data.signedUrl; else location.href=data.signedUrl;
+}
+async function quitarPdf(){
+  if(!confirm('¿Quitar el PDF de esta factura?')) return;
+  await sb.storage.from('facturas').remove([factEdit.pdf_path]);
+  const {data,error}=await sb.from('facturas').update({pdf_path:null}).eq('id',factEdit.id).select().single(); if(error) return fallo(error);
+  factEdit=data; toast('PDF quitado'); pintarFacturaDetalle();
+}
+async function anadirAlbaranesFactura(){
+  const ids=[...document.querySelectorAll('.pendAlb:checked')].map(c=>Number(c.value));
+  if(!ids.length) return toast('Selecciona algún albarán', true);
+  const {error}=await sb.from('albaranes').update({factura_id:factEdit.id}).in('id',ids); if(error) return fallo(error);
+  toast('Albaranes añadidos'); pintarFacturaDetalle();
+}
+async function quitarAlbaranFactura(aid){
+  const {error}=await sb.from('albaranes').update({factura_id:null}).eq('id',aid); if(error) return fallo(error);
+  toast('Albarán quitado de la factura (queda sin facturar)'); pintarFacturaDetalle();
+}
+async function borrarFactura(){
+  if(!factEdit || !confirm('¿Borrar la factura? Sus albaranes NO se borran: quedan sin facturar.')) return;
+  if(factEdit.pdf_path) await sb.storage.from('facturas').remove([factEdit.pdf_path]);
+  const {error}=await sb.from('facturas').delete().eq('id',factEdit.id); if(error) return fallo(error);
+  $('dFactura').close(); toast('Factura borrada'); cargarFacturas();
+}
+
+// ---------------------------------------------------------------- INVENTARIO Y AJUSTES
+function ajTipoCambio(){
+  const t=$('ajTipo').value;
+  $('ajRecuento').classList.toggle('oculto', t!=='Regularización');
+  if(t==='Inventario inicial'){ $('ajSentido').value='1'; $('ajSentido').disabled=true; }
+  else if(t==='Merma'){ $('ajSentido').value='-1'; $('ajSentido').disabled=true; }
+  else $('ajSentido').disabled=false;
+}
+async function ajCalcular(){
+  const pid=$('ajProducto').value, f=$('ajFecha').value, c=$('ajContadas').value;
+  if(!pid || !f || c==='') return toast('Indica fecha, producto y existencias contadas', true);
+  const {data,error}=await sb.rpc('existencias_a_fecha',{p_fecha:f}); if(error) return fallo(error);
+  const st=Number((data||[]).find(r=>r.producto_id==pid)?.stock||0), dif=Number(c)-st;
+  $('ajInfo').textContent = `Existencias en la app a ${fechaES(f)}: ${num(st,3)} · diferencia: ${dif>0?'+':''}${num(dif,3)}`;
+  if(dif===0){ $('ajCantidad').value=''; return toast('No hay diferencia: no hace falta ajuste'); }
+  $('ajSentido').value = dif>0?'1':'-1'; $('ajCantidad').value = Math.abs(Math.round(dif*1000)/1000);
+}
+async function guardarAjuste(){
+  const pid=Number($('ajProducto').value), q=Number($('ajCantidad').value), sg=Number($('ajSentido').value), t=$('ajTipo').value;
+  if(!$('ajFecha').value || !pid || !(q>0)) return toast('Indica fecha, producto y cantidad', true);
+  if(t==='Inventario inicial' && $('ajPrecio').value==='') return toast('En el inventario inicial indica el precio €/ud', true);
+  const fila={fecha:$('ajFecha').value, producto_id:pid, tipo:t, cantidad:sg*q, precio: sg>0 && $('ajPrecio').value!=='' ? Number($('ajPrecio').value) : null,
+              motivo:$('ajMotivo').value.trim()||null};
+  const {error}=await sb.from('ajustes_existencias').insert(fila); if(error) return fallo(error);
+  toast('Ajuste guardado'); ['ajCantidad','ajPrecio','ajMotivo','ajContadas'].forEach(i=>$(i).value=''); $('ajInfo').textContent='';
+  await cargarExistencias(); contadores(); cargarAjustes();
+}
+async function cargarAjustes(){
+  try{
+    const rows=await todo(()=>{ let x=sb.from('ajustes_existencias').select('*');
+      if($('ajDesde').value) x=x.gte('fecha',$('ajDesde').value); if($('ajHasta').value) x=x.lte('fecha',$('ajHasta').value);
+      if($('ajFiltroProd').value) x=x.eq('producto_id',$('ajFiltroProd').value);
+      return x.order('fecha',{ascending:false}).order('id',{ascending:false}); });
+    $('ajLista').innerHTML = `<table><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th class="n">Cantidad</th><th class="n">Precio</th><th>Motivo</th><th></th></tr>
+      ${rows.map(r=>{ const pr=M.productos.find(p=>p.id===r.producto_id)||{}; return `<tr><td>${fechaES(r.fecha)}</td><td>${esc(pr.nombre)}</td><td>${esc(r.tipo)}</td>
+        <td class="n">${r.cantidad>0?'+':''}${num(r.cantidad,3)} ${esc(pr.unidad)}</td><td class="n">${r.precio!=null?num(r.precio,4)+' €':''}</td><td>${esc(r.motivo)}</td>
+        <td>${esAdmin?`<button class="x" title="Borrar" onclick="borrarAjuste(${r.id})">×</button>`:''}</td></tr>`; }).join('')}</table>`
+      + (rows.length?'':'<p style="padding:10px">No hay ajustes en este periodo.</p>');
+  }catch(e){ fallo(e); }
+}
+async function borrarAjuste(id){
+  if(!confirm('¿Borrar este ajuste? Se recalcularán existencias y precios.')) return;
+  const {error}=await sb.from('ajustes_existencias').delete().eq('id',id); if(error) return fallo(error);
+  toast('Ajuste borrado'); await cargarExistencias(); contadores(); cargarAjustes();
+}
+
+// ---------------------------------------------------------------- INFORME DE EXISTENCIAS
+let informeExist={cols:[],filas:[],nombre:'existencias'};
+async function informeExistencias(){
+  const f=$('exFecha').value||hoy();
+  const {data,error}=await sb.rpc('existencias_a_fecha',{p_fecha:f}); if(error) return fallo(error);
+  const st=new Map((data||[]).map(r=>[r.producto_id,r]));
+  let filas=M.productos.map(p=>{ const e=st.get(p.id)||{}; const stock=Number(e.stock||0), pmp=e.pmp!=null?Number(e.pmp):null;
+    const bajo = p.stock_minimo!=null && stock<Number(p.stock_minimo);
+    return {producto:p.nombre, tipo:p.tipo, unidad:p.unidad, stock, pmp, valor:Math.round(stock*(pmp||0)*100)/100, stock_minimo:p.stock_minimo,
+            aviso: stock<0 ? 'Negativo' : bajo ? 'Bajo mínimo' : '', _clase: stock<0||bajo ? 'bajo' : '', _id:p.id, _activo:p.activo}; });
+  if($('exTipo').value) filas=filas.filter(r=>r.tipo===$('exTipo').value);
+  if($('exConStock').checked) filas=filas.filter(r=>r.stock!==0);
+  if($('exBajo').checked) filas=filas.filter(r=>r.aviso);
+  filas.sort((a,b)=>a.producto.localeCompare(b.producto,'es'));
+  const cols=[['producto','Producto'],['tipo','Tipo'],['unidad','Ud.'],['stock','Existencias','n'],['pmp','PMP €/ud','n'],['valor','Valor €','e'],['stock_minimo','Stock mínimo','n'],['aviso','Aviso']];
+  const total={valor:filas.reduce((s,r)=>s+r.valor,0)};
+  informeExist={nombre:'existencias_'+f, cols, filas, total};
+  $('kpiExist').innerHTML=`<div class="kpi"><b>${filas.length}</b><span>productos</span></div><div class="kpi"><b>${eur(total.valor)}</b><span>valor de existencias</span></div>
+    <div class="kpi"><b>${filas.filter(r=>r.aviso).length}</b><span>bajo mínimo o negativos</span></div>`;
+  $('exRes').innerHTML = `<h3 style="margin:0 0 4px">Existencias a ${fechaES(f)}</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Valoradas a precio medio ponderado${$('exTipo').value?' · '+esc($('exTipo').value):''}</div>`
+    + `<div class="tabla">${tablaHTML(informeExist,'existencias')}</table></div>`
+    + (filas.length?'<p class="aviso no-print">Pulsa en un producto para ver sus movimientos.</p>':'<p>No hay productos con estos filtros.</p>');
+  $('exRes').querySelectorAll('tr').forEach((tr,i)=>{ if(i>0 && i<=filas.length){ tr.classList.add('clic'); tr.onclick=()=>kardex(filas[i-1]._id); } });
+  $('exKardex').innerHTML='';
+}
+async function kardex(pid){
+  const f=$('exFecha').value||hoy(), p=M.productos.find(x=>x.id===pid);
+  const {data,error}=await sb.from('producto_movimientos').select('*').eq('producto_id',pid).lte('fecha',f).order('orden'); if(error) return fallo(error);
+  const ids=t=>data.filter(m=>m.tipo===t).map(m=>m.ref_id);
+  const [c,d,a]=await Promise.all([
+    ids('compra').length?sb.from('v_compras').select('id,albaran,proveedor,factura').in('id',ids('compra')):{data:[]},
+    ids('consumo').length?sb.from('v_productos_aplicados').select('id,parcela,faena,plaga_motivo').in('id',ids('consumo')):{data:[]},
+    ids('ajuste').length?sb.from('ajustes_existencias').select('id,tipo,motivo').in('id',ids('ajuste')):{data:[]}]);
+  const doc=m=>{ if(m.tipo==='compra'){ const x=(c.data||[]).find(r=>r.id===m.ref_id)||{}; return `Compra · ${esc(x.proveedor)} · albarán ${esc(x.albaran)}`; }
+    if(m.tipo==='consumo'){ const x=(d.data||[]).find(r=>r.id===m.ref_id)||{}; return `Aplicación · ${esc(x.parcela)} · ${esc(x.faena)}${x.plaga_motivo?' · '+esc(x.plaga_motivo):''}`; }
+    const x=(a.data||[]).find(r=>r.id===m.ref_id)||{}; return `Ajuste · ${esc(x.tipo)}${x.motivo?' · '+esc(x.motivo):''}`; };
+  $('exKardex').innerHTML = `<div class="card"><b>Movimientos de ${esc(p?.nombre)} hasta ${fechaES(f)}</b>
+    <div class="tabla" style="margin-top:8px"><table><tr><th>Fecha</th><th>Movimiento</th><th class="n">Entrada</th><th class="n">Salida</th><th class="n">Precio</th><th class="n">Existencias</th><th class="n">PMP</th></tr>
+    ${data.map(m=>`<tr><td>${fechaES(m.fecha)}</td><td>${doc(m)}</td><td class="n">${m.cantidad>0?num(m.cantidad,3):''}</td><td class="n">${m.cantidad<0?num(-m.cantidad,3):''}</td>
+      <td class="n">${m.precio!=null?num(m.precio,4):''}</td><td class="n">${num(m.stock,3)}</td><td class="n">${m.pmp!=null?num(m.pmp,4):''}</td></tr>`).join('')
+      || '<tr><td colspan="7">Sin movimientos</td></tr>'}</table></div></div>`;
+  $('exKardex').scrollIntoView({behavior:'smooth'});
+}
+
+// ---------------------------------------------------------------- COMPRAS ANUALES
+let informeComp={cols:[],filas:[],nombre:'compras'};
+async function informeCompras(){
+  const y=$('cmAnio').value, base=$('cmBase').value==='factura'?'fecha_factura':'fecha_albaran', g=$('cmAgrupar').value;
+  try{
+    const rows=await todo(()=>{ let x=sb.from('v_compras').select('*').gte(base,y+'-01-01').lte(base,y+'-12-31');
+      if($('cmProv').value) x=x.eq('proveedor_id',$('cmProv').value); if($('cmProd').value) x=x.eq('producto_id',$('cmProd').value);
+      return x.order(base).order('id'); });
+    let filas, cols;
+    if(g==='detalle'){
+      filas=rows.map(r=>({...r, factura:r.factura_id?`${r.numero_interno} · ${r.factura}`:'(sin facturar)'}));
+      cols=[['fecha_albaran','Fecha albarán','f'],['proveedor','Proveedor'],['albaran','Albarán'],['factura','Factura'],['producto','Producto'],
+            ['cantidad','Cantidad','n'],['unidad','Ud.'],['precio','Precio','n'],['importe','Importe','e']];
+    } else {
+      const clave={proveedor:r=>r.proveedor, producto:r=>r.producto, mes:r=>(r[base]||'').slice(0,7), factura:r=>r.factura_id?`${r.numero_interno} · ${r.proveedor} · ${r.factura}`:`(sin facturar) · ${r.proveedor}`}[g];
+      const m=new Map();
+      for(const r of rows){ const k=clave(r); const a=m.get(k)||{grupo:k, lineas:0, cantidad:0, importe:0, unidad:r.unidad}; a.lineas++; a.cantidad+=Number(r.cantidad); a.importe+=Number(r.importe||0); m.set(k,a); }
+      filas=[...m.values()].sort(g==='mes'||g==='factura'?(a,b)=>a.grupo.localeCompare(b.grupo):(a,b)=>b.importe-a.importe);
+      const tit={proveedor:'Proveedor',producto:'Producto',mes:'Mes',factura:'Factura'}[g];
+      cols = g==='producto' ? [['grupo',tit],['lineas','Líneas','n'],['cantidad','Cantidad','n'],['unidad','Ud.'],['importe','Importe','e']]
+                            : [['grupo',tit],['lineas','Líneas','n'],['importe','Importe','e']];
+    }
+    const total={importe:rows.reduce((s,r)=>s+Number(r.importe||0),0), lineas:rows.length};
+    informeComp={nombre:`compras_${y}_${g}`, cols, filas, total};
+    const sin=rows.filter(r=>r.precio==null).length, sinF=rows.filter(r=>!r.factura_id).length;
+    $('kpiComp').innerHTML=`<div class="kpi"><b>${eur(total.importe)}</b><span>compras ${y} (base imponible)</span></div><div class="kpi"><b>${rows.length}</b><span>líneas</span></div>
+      <div class="kpi"><b>${sinF}</b><span>líneas sin facturar</span></div>${sin?`<div class="kpi"><b>${sin}</b><span>líneas sin precio</span></div>`:''}`;
+    $('cmRes').innerHTML = `<h3 style="margin:0 0 4px">Compras de productos ${y}</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Por ${esc($('cmAgrupar').selectedOptions[0].text.toLowerCase())} · según fecha de ${esc($('cmBase').selectedOptions[0].text.toLowerCase())} · base imponible sin IVA</div>`
+      + `<div class="tabla">${tablaHTML(informeComp,'compras')}</table></div>` + (filas.length?'':'<p>No hay compras con estos filtros.</p>');
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- MATERIAS ACTIVAS APLICADAS
+let informeMat={cols:[],filas:[],nombre:'materias_activas'};
+async function informeMaterias(){
+  const g=$('maAgrupar').value;
+  try{
+    const rows=await todo(()=>{ let x=sb.from('v_materias_aplicadas').select('*').eq('validada',true);
+      if($('maDesde').value) x=x.gte('fecha',$('maDesde').value); if($('maHasta').value) x=x.lte('fecha',$('maHasta').value);
+      if($('maCampana').value) x=x.eq('campana_numero',$('maCampana').value); if($('maParcela').value) x=x.eq('parcela_id',$('maParcela').value);
+      if($('maTipo').value) x=x.eq('tipo_materia',nombreDe('tipos_materia',$('maTipo').value));
+      return x; });
+    const clave={pcm:r=>[r.parcela,r.campana_numero,r.materia].join('|'), pm:r=>[r.parcela,'',r.materia].join('|'), m:r=>['','',r.materia].join('|')}[g];
+    const m=new Map();
+    for(const r of rows){ const k=clave(r); const a=m.get(k)||{parcela:g==='m'?'':r.parcela, campana:g==='pcm'?r.campana_numero:'', materia:r.materia,
+        tipo_materia:r.tipo_materia, kg:0, ap:new Set(), superficie_ha:g==='m'?null:Number(r.superficie_ha)||null};
+      a.kg+=Number(r.kg); a.ap.add(r.diario_id); m.set(k,a); }
+    const filas=[...m.values()].map(a=>({...a, aplicaciones:a.ap.size, kg_ha:a.superficie_ha?a.kg/a.superficie_ha:null}))
+      .sort((a,b)=>a.parcela.localeCompare(b.parcela,'es') || String(b.campana).localeCompare(String(a.campana)) || a.materia.localeCompare(b.materia,'es'));
+    let cols=[['parcela','Parcela'],['campana','Campaña','c'],['materia','Materia activa'],['tipo_materia','Tipo'],['aplicaciones','Aplicaciones','n'],
+              ['kg','Kg materia activa','n'],['superficie_ha','Superficie ha','n'],['kg_ha','Kg/ha','n']];
+    if(g!=='pcm') cols=cols.filter(c=>c[0]!=='campana');
+    if(g==='m') cols=cols.filter(c=>!['parcela','superficie_ha','kg_ha'].includes(c[0]));
+    informeMat={nombre:'materias_activas_'+g, cols, filas, total:null};
+    $('maRes').innerHTML = `<h3 style="margin:0 0 4px">Materias activas aplicadas</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Del ${fechaES($('maDesde').value)} al ${fechaES($('maHasta').value)}${$('maCampana').value?' · campaña '+esc($('maCampana').value):''} · registros validados</div>`
+      + `<div class="tabla">${tablaHTML(informeMat,'materias')}</table></div>`
+      + (filas.length?'':'<p>No hay aplicaciones con materias activas en estos filtros. Revisa que los productos tengan su composición en Maestros → Productos.</p>');
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- AVISOS DE LÍMITES
+let informeAvi={cols:[],filas:[],nombre:'avisos_limites'};
+async function informeAvisos(){
+  const {data,error}=await sb.rpc('avisos_limites',{p_desde:$('avDesde').value||'2000-01-01', p_hasta:$('avHasta').value||'2100-12-31', p_parcela:$('avParcela').value?Number($('avParcela').value):null});
+  if(error) return fallo(error);
+  const filas=data.map(r=>({...r, estado:r.validada?'Validado':'Pendiente', _clase:'bajo'}));
+  const cols=[['fecha','Fecha','f'],['parcela','Parcela'],['campana','Campaña','c'],['producto','Producto'],['limite','Límite'],['detalle','Detalle'],['trabajador','Trabajador'],['estado','Estado']];
+  informeAvi={nombre:'avisos_limites', cols, filas, total:null};
+  $('avRes').innerHTML = `<h3 style="margin:0 0 4px">Avisos de límites</h3><div class="periodo" style="margin-bottom:8px;font-size:14px">Del ${fechaES($('avDesde').value)} al ${fechaES($('avHasta').value)}${$('avParcela').value?' · parcela '+esc(nombreDe('parcelas',$('avParcela').value)):''} · ${filas.length} aviso(s)</div>`
+    + (filas.length ? `<div class="tabla">${tablaHTML(informeAvi,'avisos')}</table></div>` : '<div class="card">✅ No se ha superado ningún límite en este periodo.</div>');
+  $('avRes').querySelectorAll('tr').forEach((tr,i)=>{ if(i>0 && i<=filas.length){ tr.classList.add('clic'); tr.onclick=()=>abrirFaena(filas[i-1].diario_id); } });
+}
+
+// ---------------------------------------------------------------- CUADERNO DE CAMPO
+async function informeCuaderno(){
+  try{
+    const rows=await todo(()=>{ let x=sb.from('v_cuaderno').select('*');
+      if($('ccDesde').value) x=x.gte('fecha',$('ccDesde').value); if($('ccHasta').value) x=x.lte('fecha',$('ccHasta').value);
+      if($('ccParcela').value) x=x.eq('parcela_id',$('ccParcela').value); if($('ccCampana').value) x=x.eq('campana_numero',$('ccCampana').value);
+      if($('ccValidados').checked) x=x.eq('validada',true);
+      return x.order('fecha').order('parcela').order('id'); });
+    const keys=INFORMES.cuaderno_campo.cols.map(c=>c[0]);
+    $('ccHoja').innerHTML = `<h3>Cuaderno de campo · tratamientos y abonados</h3><div class="periodo">Del ${fechaES($('ccDesde').value)} al ${fechaES($('ccHasta').value)}${$('ccParcela').value?' · parcela '+esc(nombreDe('parcelas',$('ccParcela').value)):''}${$('ccCampana').value?' · campaña '+esc($('ccCampana').value):''}</div>`
+      + `${tablaIni('cuaderno_campo', keys)}<tr><th>Fecha</th><th>Parcela</th><th>Cultivo</th><th class="n">Sup. (ha)</th><th>Faena</th><th>Producto</th><th>Nº registro</th>
+         <th>Materias activas</th><th>Plaga / motivo</th><th class="n">Cantidad</th><th class="n">Dosis/ha</th><th class="n">P.S. (días)</th><th>Fin plazo</th><th>Aplicador</th><th>Maquinaria</th></tr>
+        ${rows.map(r=>`<tr class="${r.validada?'':'pendiente'}"><td>${fechaES(r.fecha)}</td><td>${esc(r.parcela)}</td><td>${esc(r.cultivo)}</td>
+          <td class="n">${r.superficie_ha!=null?num(r.superficie_ha,4):''}</td><td>${esc(r.faena)}</td><td>${esc(r.producto)}</td><td>${esc(r.registro)}</td>
+          <td>${esc(r.materias)}</td><td>${esc(r.plaga_motivo)}</td><td class="n">${num(r.cantidad,3)} ${esc(r.unidad)}</td>
+          <td class="n">${r.dosis_ha!=null?num(r.dosis_ha,3)+' '+esc(r.unidad)+'/ha':''}</td><td class="n">${r.plazo_seguridad??''}</td><td>${fechaES(r.fin_plazo)}</td>
+          <td>${esc(r.trabajador)}</td><td>${esc(r.maquina)}</td></tr>`).join('')}</table>`
+      + (rows.length?'':'<p>No hay aplicaciones de productos en este periodo.</p>')
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Dosis/ha calculada con la superficie trabajada del registro o, si no se indicó, la de la parcela.</div>`;
+    $('ccHoja').classList.remove('oculto');
+  }catch(e){ fallo(e); }
 }
 
 document.querySelectorAll('.verApp').forEach(e=>e.textContent='v'+VERSION);
