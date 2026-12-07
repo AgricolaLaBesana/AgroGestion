@@ -459,7 +459,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <select id="fiAgrupar">
           <option value="parcela">Parcela</option><option value="cultivo">Cultivo</option>
           <option value="parcela_cultivo">Parcela + cultivo</option><option value="faena">Tipo de faena</option>
-          <option value="mes">Mes</option><option value="campana">Campaña (año)</option><option value="trabajador">Trabajador</option>
+          <option value="grupo">Grupo de faena</option><option value="mes">Mes</option><option value="campana">Campaña (año)</option><option value="trabajador">Trabajador</option>
           <option value="productos">Productos aplicados (cuaderno)</option>
         </select></label>
       <button class="btn" onclick="generarInforme()">Generar</button>
@@ -619,7 +619,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '6.2 · 07/12/2026';
+const VERSION = '7.0 · 08/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -741,9 +741,10 @@ async function contadores(){
 const DEF = {
   parcelas:{titulo:'Parcelas', campos:[
     {k:'nombre',l:'Nombre',req:1},{k:'codigo',l:'Ref. SIGPAC / catastral'},
-    {k:'superficie_ha',l:'Superficie (ha)',t:'number',d:4},{k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'}]},
+    {k:'superficie_ha',l:'Superficie (ha)',t:'number',d:4},{k:'tipo',l:'Tipo',t:'select',ops:[['Parcela','Parcela'],['Centro de gasto','Centro de gasto (almacén, maquinaria…)']]},
+    {k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'}]},
   cultivos:{titulo:'Cultivos', campos:[{k:'nombre',l:'Cultivo',req:1},{k:'variedad',l:'Variedad'},{k:'notas',l:'Notas',t:'textarea'}]},
-  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1}]},
+  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1},{k:'grupo',l:'Grupo (p. ej. COGIDA, PODA DE INVIERNO)'}]},
   trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['individual','Individual'],['manijero','Manijero (cuadrilla)']]},
     {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
@@ -1087,6 +1088,8 @@ async function borrarMaestro(){
 }
 
 // ---------------------------------------------------------------- HORAS
+// Horario de un registro (los importados pueden no tenerlo)
+const horario = (r, corto) => r.hora_inicio ? `${hora(r.hora_inicio)}–${hora(r.hora_fin)}${aMin(r.hora_fin)<=aMin(r.hora_inicio)?(corto?' (+1)':' (+1 día)'):''}` : (r.importado?'sin horario':'');
 const aMin = t => { if(!t) return null; const [h,m]=t.split(':').map(Number); return h*60+m; };
 const minAHora = m => { m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
 function duracion(ini, fin){ // en minutos; si fin < inicio termina al día siguiente
@@ -1120,17 +1123,16 @@ async function cargarFaenas(reset){
   if(reset) resumenFaenas();
 }
 function tarjeta(f){
-  const sigDia = aMin(f.hora_fin) <= aMin(f.hora_inicio);
   return `<div class="card reg" id="reg_${f.id}">
     ${esStaff?`<input type="checkbox" class="selreg" value="${f.id}" ${f.validada?'disabled':''} title="Seleccionar">`:''}
     <div class="cuerpo-reg" onclick="abrirFaena(${f.id})">
     <div class="cab"><span><b>${fechaES(f.fecha)}</b> · <span class="tipo">${esc(f.faena)}</span></span>
       ${esStaff?`<span class="coste">${eur(f.salario)}</span>`:''}</div>
     <div>👷 <b>${esc(f.trabajador)}</b>${f.tipo_trabajador==='manijero'?` · cuadrilla de ${f.personas}`:''}
-      · ${hora(f.hora_inicio)}–${hora(f.hora_fin)}${sigDia?' (+1 día)':''} · <b>${hh(f.horas)} h</b>${f.peonada?' · peonada':''}</div>
+      · ${horario(f)} · <b>${hh(f.horas)} h</b>${f.peonada?' · peonada':''}</div>
     <div class="meta">${esc(f.parcela)}${f.cultivo?' · '+esc(f.cultivo):''} · 🌾 ${f.campana_numero}${f.maquina?' · 🚜 '+esc(f.maquina):''}
       ${f.productos?' · 🧪 '+esc(f.productos.replace(/\n/g,', ')):''}</div>
-    <div style="margin-top:6px">${f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>'}
+    <div style="margin-top:6px">${f.importado?'<span class="etq ok" style="background:#e8eef7;color:#33507a">Importado</span>':''}${f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>'}
       ${f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':''}
       ${esStaff&&f.lineas_sin_tarifa>0?'<span class="aviso">⚠ falta alguna tarifa</span>':''}
       ${esStaff&&f.creado_por_nombre?`<span class="meta"> · registró ${esc(f.creado_por_nombre)}</span>`:''}</div>
@@ -1267,20 +1269,21 @@ async function abrirFaena(id){
   $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
-  const editable = esStaff || !id || !f.validada;
+  const editable = !f.importado && (esStaff || !id || !f.validada);
   document.querySelectorAll('#dFaena input, #dFaena select, #dFaena textarea').forEach(e=>e.disabled=!editable);
   $('dfTrab').disabled = !editable || !esStaff;
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
   $('dfGuardar').classList.toggle('oculto',!editable);
   $('dfBorrar').classList.toggle('oculto', !(id && esAdmin));
-  $('dfMarcar').classList.toggle('oculto', !(id && editable && !esAdmin));
+  $('dfMarcar').classList.toggle('oculto', !(id && (editable || f.importado) && esStaff && !esAdmin));
   $('dfMarcar').textContent = f.borrar_solicitado ? 'Quitar solicitud de borrado' : 'Solicitar borrado';
-  $('dfValidar').classList.toggle('oculto', !(id && esStaff));
+  $('dfValidar').classList.toggle('oculto', !(id && esStaff && !f.importado));
   $('dfValidar').textContent = f.validada ? 'Quitar validación' : '✓ Validar';
   $('dfEstado').innerHTML = !id ? (esStaff?'':'<span class="etq pend">Quedará pendiente de validar</span>')
     : (f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>')
       + (f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':'')
-      + (!editable?'<span class="meta"> Ya validada: no se puede modificar</span>':'');
+      + (f.importado ? `<div class="meta" style="margin-top:4px">📥 Importado del sistema anterior (nº ${f.codigo_origen}) · importe original ${eur(f.importe_importado)}${f.unidades!=null?` · ${num(f.unidades,3)} ud × ${num(f.precio_unidad,3)} €`:''}. No se puede modificar.</div>`
+         : !editable?'<span class="meta"> Ya validada: no se puede modificar</span>':'');
   recalcular();
   $('dFaena').showModal();
 }
@@ -1398,7 +1401,7 @@ async function informeTrabajador(){
     const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+Number(r.horas),0);
     const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td>${esc(r.creado_por_nombre)}</td>
           <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
-          <td class="n">${r.personas}</td><td class="c">${hora(r.hora_inicio)}</td><td class="c">${hora(r.hora_fin)}${aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''}</td>
+          <td class="n">${r.personas}</td><td class="c">${r.hora_inicio?hora(r.hora_inicio):'—'}</td><td class="c">${r.hora_inicio?hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''):'—'}</td>
           <td class="n">${hh(r.horas)}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
           <td class="n">${eur(r.salario)}</td>
           <td>${r.peonada?'Peonada. ':''}${Number(r.plus_aplicado)>0?`Incluye plus manijero ${eur(r.plus_aplicado)}. `:''}${esc(r.observaciones)}</td></tr>`;
@@ -1450,7 +1453,7 @@ async function generarInforme(){
     }
     const rows = await todo(()=>filtrosInforme(sb.from('v_diario').select('*')));
     const clave = { parcela:r=>r.parcela, cultivo:r=>r.cultivo||'(sin cultivo)', parcela_cultivo:r=>r.parcela+' · '+(r.cultivo||'(sin cultivo)'),
-      faena:r=>r.faena, mes:r=>r.fecha.slice(0,7), trabajador:r=>r.trabajador, campana:r=>String(r.campana_numero) }[g];
+      faena:r=>r.faena, mes:r=>r.fecha.slice(0,7), trabajador:r=>r.trabajador, campana:r=>String(r.campana_numero), grupo:r=>r.faena_grupo||'(sin grupo)' }[g];
     const CS=['horas','horas_persona','horas_maquina','salario','coste_maquina','coste_productos','coste_total'];
     const m=new Map();
     for(const r of rows){ const k=clave(r); const a=m.get(k)||{grupo:k,parcela_id:r.parcela_id,registros:0,...Object.fromEntries(CS.map(c=>[c,0]))};
@@ -1508,7 +1511,7 @@ async function informeDetalle(){
       if($('dtEstado').value==='ok') x=x.eq('validada',true);
       if($('dtEstado').value==='pend') x=x.eq('validada',false);
       return x.order('fecha').order('hora_inicio').order('id'); });
-    const filas = rows.map(r=>({...r, hini:hora(r.hora_inicio), hfin:hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' (+1)':''),
+    const filas = rows.map(r=>({...r, hini:r.hora_inicio?hora(r.hora_inicio):'', hfin:r.hora_inicio?hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' (+1)':''):'',
       campana: textoCampanaReg(r), estado: r.validada?'Validada':'Pendiente',
       _clase: r.validada?'':'pendiente'}));
     const S=k=>filas.reduce((s,r)=>s+Number(r[k]||0),0);
@@ -1587,6 +1590,12 @@ function optSel(t, val, vacio){
     .map(r=>`<option value="${r.id}" ${r.id===val?'selected':''}>${esc(t==='cultivos'?nomCultivo(r):r.nombre)}</option>`).join('');
 }
 function filaRev(r){
+  if(r.importado) return `<tr id="rv_${r.id}" data-id="${r.id}" style="background:#f6f8fb">
+    <td><input type="checkbox" class="rvsel" value="${r.id}" disabled></td><td>${fechaES(r.fecha)}</td><td>${esc(r.trabajador)}</td><td class="n">${r.personas}</td>
+    <td>${esc(r.parcela)}</td><td>${esc(r.cultivo)}</td><td>${esc(r.faena)}</td><td class="c">${r.campana_numero}</td>
+    <td colspan="3" class="c">${horario(r,true)}</td><td class="n">${hh(r.horas)}</td><td></td><td class="pre">${esc(r.productos)}</td><td>${esc(r.observaciones)}</td>
+    <td><span class="etq ok" style="background:#e8eef7;color:#33507a">Importado</span>${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}</td>
+    <td class="n">${eur(r.salario)}</td><td><button class="btn sec mini" onclick="abrirFaena(${r.id})">Ver</button></td></tr>`;
   const man = r.tipo_trabajador==='manijero';
   const prods = r.productos ? r.productos.split('\n').map((p,i)=>p+' '+(r.cantidades||'').split('\n')[i]).join('\n') : '';
   return `<tr id="rv_${r.id}" data-id="${r.id}" class="${r.validada?'':'pend-fila'}">

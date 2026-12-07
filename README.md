@@ -1,8 +1,21 @@
-# AgroGestión A70: diario de faenas, compras y existencias (versión 6.2)
+# AgroGestión A70: diario de faenas, compras y existencias (versión 7)
 
 Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de datos en Supabase. Funciona en móvil, tablet y PC.
 
 ## Qué incluye
+
+### Novedades de la versión 7: importación del diario antiguo
+- **Registros importados:** los 24.951 registros del sistema anterior (2020–2026) se cargan como *importados*. Conservan sus horas, nº de personas, unidades, precio e **importe original**, y vienen ya validados. Cuentan en todos los informes.
+  - Los de 2024 a 2026 tienen horario; los anteriores y los de importe fijo (plus de manijero, destajos) aparecen "sin horario".
+  - Son de **solo lectura**: no se modifican, pero el administrador puede borrarlos.
+- **Parcelas:** nuevo campo **tipo**, que puede ser *Parcela* o *Centro de gasto* (almacenes, maquinaria, obras, casetas…).
+- **Faenas:** nuevo campo **grupo** (COGIDA, PODA DE INVIERNO, PORTE…). En *Costes agrupados* se puede agrupar por grupo de faena.
+- **Tarifas:** se crea la tarifa €/h actual de cada trabajador (último €/jornal ÷ 6,5) para los partes nuevos. El plus de manijero hay que ponerlo a mano en Maestros → Trabajadores.
+
+**Cómo importar:**
+1. Ejecuta `actualizacion_v7.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
+2. Descomprime `importacion_diario.zip` y ejecuta sus archivos SQL en orden, del 1 al 9 (ver `LEEME_importacion.txt`).
+3. El último archivo compara año a año con el Excel: todas las filas deben decir **OK**.
 
 ### Novedades de la versión 6.2
 - Al **crear o modificar una campaña**, todos los registros del diario de esa parcela entre su inicio y su fin pasan a esa campaña **y a su cultivo**, estén validados o no.
@@ -88,10 +101,11 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 |---|---|
 | `schema.sql` | Crea toda la base de datos en Supabase. ⚠ Si ya existía, **borra todos los datos** de AgroGestión y empieza de cero (los usuarios de acceso se conservan) |
 | `index.html` | La aplicación (hay que pegar la clave de Supabase) |
-| `actualizacion_v6_2.sql` | Solo si ya ejecutaste `schema.sql` v6 y tienes datos: aplica los cambios de la 6.1 y la 6.2 **sin borrar nada** |
+| `actualizacion_v7.sql` | Si ya tienes la v6 instalada: aplica todos los cambios hasta la v7 **sin borrar nada** |
+| `importacion_diario.zip` | Scripts para cargar el diario antiguo (ejecutar después de la actualización) |
 
 Las migraciones de versiones anteriores ya no hacen falta: con `schema.sql` se instala la versión completa.
-La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v6.2**). Si no la ves actualizada, recarga con Ctrl + F5.
+La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v7.0**). Si no la ves actualizada, recarga con Ctrl + F5.
 
 ---
 
