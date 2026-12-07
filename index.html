@@ -619,7 +619,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '6.1 · 07/12/2026';
+const VERSION = '6.2 · 07/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -906,7 +906,7 @@ function pintarCampanas(){
   const c=campEdit||{};
   $('listaMaestro').innerHTML = `<div style="padding:12px">
     <p style="margin-top:0">Cada campaña termina el último día de recolección y se identifica por un <b>año</b>: el de inicio o el siguiente (p. ej. naranjos que empiezan en diciembre de 2026 → campaña 2027).
-      Todos los registros de la parcela entre el inicio y el fin pasan a esa campaña; los que no caen en ninguna llevan como campaña el año de su fecha.
+      Todos los registros de la parcela entre el inicio y el fin pasan a esa campaña <b>y a su cultivo</b> (también los ya guardados); los que no caen en ninguna llevan como campaña el año de su fecha.
       Deja la fecha de fin vacía mientras la campaña está en curso.</p>
     <div class="fila" style="margin-bottom:10px"><label style="max-width:300px">Ver parcela<select onchange="campFiltro=this.value;pintarCampanas()">
       <option value="">Todas</option>${M.parcelas.map(p=>`<option value="${p.id}" ${p.id==campFiltro?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></label></div>
@@ -955,7 +955,7 @@ async function guardarCampana(){
   const q = campEdit ? sb.from('campanas').update(fila).eq('id',campEdit.id) : sb.from('campanas').insert(fila);
   const {error}=await q; if(error) return fallo(error.code==='23505'?{message:'Ya existe esa campaña (año) para esa parcela y cultivo'}:error);
   M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
-  campEdit=null; pintarCampanas(); toast('Campaña guardada'); contadores();
+  campEdit=null; pintarCampanas(); toast('Campaña guardada: los registros de esas fechas se han actualizado con su cultivo'); contadores();
 }
 async function borrarCampana(){
   if(!campEdit || !confirm('¿Borrar esta campaña? Los registros no se borran, solo quedan sin campaña.')) return;

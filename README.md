@@ -1,8 +1,12 @@
-# AgroGestión A70: diario de faenas, compras y existencias (versión 6.1)
+# AgroGestión A70: diario de faenas, compras y existencias (versión 6.2)
 
 Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de datos en Supabase. Funciona en móvil, tablet y PC.
 
 ## Qué incluye
+
+### Novedades de la versión 6.2
+- Al **crear o modificar una campaña**, todos los registros del diario de esa parcela entre su inicio y su fin pasan a esa campaña **y a su cultivo**, estén validados o no.
+- Un parte nuevo guardado sin cultivo en una parcela con campaña toma automáticamente el cultivo de la campaña.
 
 ### Novedades de la versión 6.1: parte de trabajo para los trabajadores
 - El rol **Usuario** (trabajador) solo ve una pantalla: **Parte de trabajo**, con el botón "+ Nuevo parte de trabajo". No tiene menú.
@@ -84,10 +88,10 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 |---|---|
 | `schema.sql` | Crea toda la base de datos en Supabase. ⚠ Si ya existía, **borra todos los datos** de AgroGestión y empieza de cero (los usuarios de acceso se conservan) |
 | `index.html` | La aplicación (hay que pegar la clave de Supabase) |
-| `actualizacion_v6_1.sql` | Solo si ya ejecutaste `schema.sql` v6 y tienes datos: aplica los cambios de la 6.1 **sin borrar nada** |
+| `actualizacion_v6_2.sql` | Solo si ya ejecutaste `schema.sql` v6 y tienes datos: aplica los cambios de la 6.1 y la 6.2 **sin borrar nada** |
 
 Las migraciones de versiones anteriores ya no hacen falta: con `schema.sql` se instala la versión completa.
-La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v6.1**). Si no la ves actualizada, recarga con Ctrl + F5.
+La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v6.2**). Si no la ves actualizada, recarga con Ctrl + F5.
 
 ---
 
