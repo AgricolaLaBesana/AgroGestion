@@ -619,7 +619,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.0 · 08/12/2026';
+const VERSION = '7.1 · 08/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1190,7 +1190,9 @@ function leerProductos(){
   return out;
 }
 function recalcular(){
-  const t=trabajadorSel(), manijero=t?.tipo==='manijero', fecha=$('dfFecha').value||hoy();
+  const imp=!!faenaEdit?.importado;
+  const t=trabajadorSel(), manijero=t?.tipo==='manijero' && !imp, fecha=$('dfFecha').value||hoy();
+  if(imp) return recalcularImportado(t, fecha);
   $('lbPersonas').classList.toggle('oculto', !manijero);
   $('bloqueMaq').classList.toggle('oculto', manijero);
   if(manijero) $('dfMaq').value='';
@@ -1269,26 +1271,67 @@ async function abrirFaena(id){
   $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
-  const editable = !f.importado && (esStaff || !id || !f.validada);
+  const editable = f.importado ? esStaff : (esStaff || !id || !f.validada);
   document.querySelectorAll('#dFaena input, #dFaena select, #dFaena textarea').forEach(e=>e.disabled=!editable);
   $('dfTrab').disabled = !editable || !esStaff;
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
+  if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada'].forEach(i=>$(i).disabled=true);
   $('dfGuardar').classList.toggle('oculto',!editable);
   $('dfBorrar').classList.toggle('oculto', !(id && esAdmin));
-  $('dfMarcar').classList.toggle('oculto', !(id && (editable || f.importado) && esStaff && !esAdmin));
+  $('dfMarcar').classList.toggle('oculto', !(id && editable && esStaff && !esAdmin));
   $('dfMarcar').textContent = f.borrar_solicitado ? 'Quitar solicitud de borrado' : 'Solicitar borrado';
   $('dfValidar').classList.toggle('oculto', !(id && esStaff && !f.importado));
   $('dfValidar').textContent = f.validada ? 'Quitar validación' : '✓ Validar';
   $('dfEstado').innerHTML = !id ? (esStaff?'':'<span class="etq pend">Quedará pendiente de validar</span>')
     : (f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>')
       + (f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':'')
-      + (f.importado ? `<div class="meta" style="margin-top:4px">📥 Importado del sistema anterior (nº ${f.codigo_origen}) · importe original ${eur(f.importe_importado)}${f.unidades!=null?` · ${num(f.unidades,3)} ud × ${num(f.precio_unidad,3)} €`:''}. No se puede modificar.</div>`
+      + (f.importado ? `<div class="meta" style="margin-top:4px">📥 Importado del sistema anterior (nº ${f.codigo_origen}) · importe original ${eur(f.importe_importado)}${f.unidades!=null?` · ${num(f.unidades,3)} ud × ${num(f.precio_unidad,3)} €`:''}. Se puede reclasificar y añadir máquina o productos; <b>personas, horas y salario no se modifican</b>.</div>`
          : !editable?'<span class="meta"> Ya validada: no se puede modificar</span>':'');
   recalcular();
   $('dFaena').showModal();
 }
+// Registro importado: horas, personas e importe originales fijos; se suman máquina y productos
+function recalcularImportado(t, fecha){
+  const f=faenaEdit, h=Number(f.horas)||0;
+  $('lbPersonas').classList.toggle('oculto', !(f.personas>1));
+  $('bloqueMaq').classList.remove('oculto');
+  $('dfHoras').textContent = `Horas originales: ${hh(h)} h${f.personas>1?` · ${f.personas} personas = ${hh(h*f.personas)} h-persona`:''}${f.hora_inicio?'':' (sin horario)'} — no se pueden modificar`;
+  const cp=campanaDe($('dfParcela').value, fecha);
+  $('dfCampana').textContent = cp ? '🌾 Campaña '+cp.texto : '';
+  if(!esStaff) return;
+  let extra=0; const faltan=[];
+  const maq=$('dfMaq').value;
+  if(maq){ const tm=vigente(M.tarifas_maquina,'maquina_id',maq,fecha); if(tm) extra+=h*tm.euros_hora; else faltan.push('máquina'); }
+  for(const d of $('lnProd').children){ const id=d.querySelector('select').value; if(!id) continue;
+    const ex=(M.existencias||[]).find(e=>e.producto_id==id), q=Number(d.querySelector('input').value)||0;
+    const precio = ex?.pmp!=null ? Number(ex.pmp) : vigente(M.precios_producto,'producto_id',id,fecha)?.euros_unidad;
+    if(precio!=null) extra+=q*precio; else faltan.push('producto'); }
+  $('dfCostes').innerHTML = `Salario original (fijo): <b>${eur(f.importe_importado)}</b>`
+    + (extra?` + maquinaria y productos ≈ ${eur(extra)} = <b>${eur(Number(f.importe_importado)+extra)}</b>`:'')
+    + (faltan.length?` · ⚠ sin tarifa: ${[...new Set(faltan)].join(', ')}`:'');
+}
 async function guardarFaena(){
   let p;
+  if(faenaEdit?.importado){
+    try{
+      const t=trabajadorSel();
+      if(!$('dfFecha').value || !t || !$('dfTipo').value || !$('dfParcela').value) throw new Error('Fecha, trabajador, parcela y faena son obligatorios');
+      p={ id:faenaEdit.id, fecha:$('dfFecha').value, trabajador_id:t.id, personas:faenaEdit.personas,
+          parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, faena_id:$('dfTipo').value,
+          hora_inicio:hora(faenaEdit.hora_inicio), hora_fin:hora(faenaEdit.hora_fin), peonada:false, maquina_id:$('dfMaq').value,
+          superficie_ha:$('dfSup').value, observaciones:$('dfObs').value, productos:leerProductos() };
+    }catch(e){ return toast(e.message, true); }
+    if(p.productos.length){
+      const {data:avisos, error:e1} = await sb.rpc('comprobar_limites',{p});
+      if(e1) return fallo(e1);
+      if(avisos?.length && !confirm('⚠ Este registro supera límites:\n\n• '+avisos.join('\n• ')+'\n\n¿Guardar igualmente?')) return;
+    }
+    $('dfGuardar').disabled=true; const {error}=await sb.rpc('guardar_diario',{p}); $('dfGuardar').disabled=false;
+    if(error) return fallo(error);
+    $('dFaena').close(); toast('Registro importado actualizado (horas, personas y salario sin cambios)'); refrescarTrasFaena();
+    if(p.productos.length) cargarExistencias().then(contadores);
+    return;
+  }
   try{
     const t=trabajadorSel();
     if(!$('dfFecha').value || !t || !$('dfTipo').value || !$('dfParcela').value) throw new Error('Fecha, trabajador, parcela y faena son obligatorios');
@@ -1593,9 +1636,9 @@ function filaRev(r){
   if(r.importado) return `<tr id="rv_${r.id}" data-id="${r.id}" style="background:#f6f8fb">
     <td><input type="checkbox" class="rvsel" value="${r.id}" disabled></td><td>${fechaES(r.fecha)}</td><td>${esc(r.trabajador)}</td><td class="n">${r.personas}</td>
     <td>${esc(r.parcela)}</td><td>${esc(r.cultivo)}</td><td>${esc(r.faena)}</td><td class="c">${r.campana_numero}</td>
-    <td colspan="3" class="c">${horario(r,true)}</td><td class="n">${hh(r.horas)}</td><td></td><td class="pre">${esc(r.productos)}</td><td>${esc(r.observaciones)}</td>
+    <td colspan="3" class="c">${horario(r,true)}</td><td class="n">${hh(r.horas)}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td>${esc(r.observaciones)}</td>
     <td><span class="etq ok" style="background:#e8eef7;color:#33507a">Importado</span>${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}</td>
-    <td class="n">${eur(r.salario)}</td><td><button class="btn sec mini" onclick="abrirFaena(${r.id})">Ver</button></td></tr>`;
+    <td class="n">${eur(r.salario)}</td><td><button class="btn sec mini" onclick="abrirFaena(${r.id})">✎ Editar</button></td></tr>`;
   const man = r.tipo_trabajador==='manijero';
   const prods = r.productos ? r.productos.split('\n').map((p,i)=>p+' '+(r.cantidades||'').split('\n')[i]).join('\n') : '';
   return `<tr id="rv_${r.id}" data-id="${r.id}" class="${r.validada?'':'pend-fila'}">
