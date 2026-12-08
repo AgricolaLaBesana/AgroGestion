@@ -84,6 +84,23 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .linea .imp{font-size:13px;min-width:70px;text-align:right;padding-bottom:10px}
 tr.bajo td{background:#fde7e6}
 .tabla tr.clic{cursor:pointer}.tabla tr.clic:hover td{background:var(--claro)}
+#hojaDiario{max-height:calc(100vh - 250px);overflow:auto;border:1px solid var(--borde);border-radius:8px;background:#fff}
+#hojaDiario table{font-size:13px}
+#hojaDiario th,#hojaDiario td{padding:5px 7px;white-space:nowrap;vertical-align:middle}
+#hojaDiario thead th{position:sticky;top:0;z-index:2}
+#hojaDiario thead tr.tot th{top:31px;background:#f3f6f1;font-weight:600;color:var(--verde)}
+#hojaDiario th.ord{cursor:pointer;user-select:none}#hojaDiario th.ord:hover{color:var(--verde)}
+#hojaDiario .c0{position:sticky;left:0;z-index:1;background:#fff;width:46px;text-align:center}
+#hojaDiario .c1{position:sticky;left:46px;z-index:1;background:#fff;box-shadow:1px 0 0 var(--borde)}
+#hojaDiario thead .c0,#hojaDiario thead .c1{z-index:3;background:var(--claro)}
+#hojaDiario thead tr.tot .c0,#hojaDiario thead tr.tot .c1{background:#f3f6f1}
+#hojaDiario tbody tr{cursor:pointer}#hojaDiario tbody tr:hover td{background:var(--claro)}
+#hojaDiario tr.pend td{background:#fffaf0}
+#hojaDiario td.obs{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#hojaDiario td.prod{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+#hojaDiario td.n,#hojaDiario th.n{text-align:right;font-variant-numeric:tabular-nums}
+#hojaDiario .ico{font-size:12px}
+@media (max-width:900px){#hojaDiario{max-height:calc(100vh - 110px)}}
 .linea .u{font-size:13px;color:var(--gris);padding-bottom:10px;min-width:22px}
 table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
 th,td{padding:7px 8px;border-bottom:1px solid var(--borde);text-align:left;vertical-align:top}
@@ -238,11 +255,12 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <div class="card fila">
       <label>Desde<input type="date" id="ffDesde"></label>
       <label>Hasta<input type="date" id="ffHasta"></label>
+      <label style="flex:0 1 130px">Campaña<select id="ffCampana"></select></label>
       <label class="staff">Trabajador<select id="ffTrab"></select></label>
       <label>Parcela<select id="ffParcela"></select></label>
       <label>Faena<select id="ffFaena"></select></label>
       <label>Producto<select id="ffProducto"></select></label>
-      <label>Estado<select id="ffEstado">
+      <label style="flex:0 1 200px">Estado<select id="ffEstado">
         <option value="">Todos</option><option value="pend">Pendientes de validar</option>
         <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
       <button class="btn sec" onclick="cargarFaenas(true)">Filtrar</button>
@@ -253,7 +271,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
     </div>
     <div id="kpiFaenas" class="kpis"></div>
     <div id="listaFaenas"></div>
-    <div style="text-align:center"><button id="btnMas" class="btn sec oculto" onclick="cargarFaenas(false)">Cargar más</button></div>
+    <p class="meta" style="margin:4px 0 0">🟠 pendiente de validar · ✓ validado · 📥 importado · 🗑 marcado para borrar · Campaña con * = la parcela no tiene campaña definida en esa fecha. Pulsa un título para ordenar (▲ ascendente, ▼ descendente) y una fila para abrirla.</p>
+    <div style="text-align:center;margin-top:8px"><button id="btnMas" class="btn sec oculto" onclick="cargarFaenas(false)">Cargar 100 más</button></div>
     <button class="btn fab" title="Nuevo registro" onclick="abrirFaena()">+</button>
   </section>
 
@@ -657,7 +676,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.4 · 08/12/2026';
+const VERSION = '7.5 · 08/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -733,7 +752,11 @@ async function iniciar(){
   if(!esStaff) document.body.classList.add('solo-parte');
   try { await cargarMaestros(); } catch(e){ return fallo(e); }
   if(!esStaff && !perfil.trabajador_id) toast('Tu usuario no está vinculado a un trabajador: pide al administrador que lo vincule.', true);
-  const d=new Date(); d.setDate(d.getDate()-30); $('ffDesde').value=ymd(d);
+  if(esStaff){   // Diario: por defecto la campaña del año actual
+    const {data:an}=await sb.rpc('anios_campana'); const y=new Date().getFullYear();
+    const lista=[...new Set([y, ...(an||[])])].sort((a,b)=>b-a);
+    $('ffCampana').innerHTML='<option value="">Todas</option>'+lista.map(a=>`<option value="${a}" ${a===y?'selected':''}>${a}</option>`).join('');
+  }
   $('dtDesde').value=new Date().getFullYear()+'-01-01'; $('dtHasta').value=hoy();
   const ini=new Date().getFullYear()+'-01-01';
   for(const id of ['alDesde','ajDesde','ccDesde','maDesde','avDesde']) $(id).value=ini;
@@ -1147,61 +1170,88 @@ function duracion(ini, fin){ // en minutos; si fin < inicio termina al día sigu
 }
 
 // ---------------------------------------------------------------- FAENAS
-let pagina=0; const TAM=50; let filasFaenas=[];
+let pagina=0; const TAM=100; let filasFaenas=[];
+// Filtros del Diario como objeto (sirve para la tabla, los totales y los filtros progresivos)
+function filtrosDiario(){
+  const p={desde:vf('ffDesde'), hasta:vf('ffHasta'), campana:vf('ffCampana'), trabajador_id:esStaff?vf('ffTrab'):null,
+           parcela_id:vf('ffParcela'), faena_id:vf('ffFaena'), producto_id:vf('ffProducto'), ...estadoP($('ffEstado').value)};
+  for(const k in p) if(p[k]==null) delete p[k];
+  return p;
+}
 function aplicarFiltros(q){
-  if($('ffDesde').value) q=q.gte('fecha',$('ffDesde').value);
-  if($('ffHasta').value) q=q.lte('fecha',$('ffHasta').value);
-  if(esStaff && $('ffTrab').value) q=q.eq('trabajador_id',$('ffTrab').value);
-  if($('ffParcela').value) q=q.eq('parcela_id',$('ffParcela').value);
-  if($('ffFaena').value) q=q.eq('faena_id',$('ffFaena').value);
-  if($('ffProducto').value) q=q.contains('producto_ids',[Number($('ffProducto').value)]);
-  const e=$('ffEstado').value;
-  if(e==='pend') q=q.eq('validada',false); if(e==='ok') q=q.eq('validada',true); if(e==='borrar') q=q.eq('borrar_solicitado',true);
+  const p=filtrosDiario();
+  if(p.desde) q=q.gte('fecha',p.desde); if(p.hasta) q=q.lte('fecha',p.hasta);
+  if(p.campana) q=q.eq('campana_numero',p.campana);
+  for(const k of ['trabajador_id','parcela_id','faena_id']) if(p[k]) q=q.eq(k,p[k]);
+  if(p.producto_id) q=q.contains('producto_ids',[Number(p.producto_id)]);
+  if(p.validada!==undefined) q=q.eq('validada',p.validada); if(p.borrar) q=q.eq('borrar_solicitado',true);
   return q;
+}
+// Orden de la tabla del Diario (se recuerda en este navegador)
+let ordDiario={col:'fecha',asc:false};
+try{ const o=JSON.parse(localStorage.getItem('a70_ordDiario')||'null'); if(o&&o.col) ordDiario=o; }catch(e){}
+const COLS_DIARIO=[['fecha','Fecha'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
+  ['hora_inicio','H_inicio'],['hora_fin','H_fin'],['horas','Horas','n'],['salario','Salario','n'],['campana_numero','Campaña'],
+  ['observaciones','Observaciones'],['maquina','Maquinaria'],['productos','Producto']];
+function ordenarDiario(col){
+  ordDiario = ordDiario.col===col ? {col, asc:!ordDiario.asc} : {col, asc:col!=='fecha'};
+  try{ localStorage.setItem('a70_ordDiario', JSON.stringify(ordDiario)); }catch(e){}
+  cargarFaenas(true);
 }
 async function cargarFaenas(reset){
   if(reset){ pagina=0; filasFaenas=[]; }
-  const q = aplicarFiltros(sb.from('v_diario').select('*'))
-    .order('fecha',{ascending:false}).order('hora_inicio',{ascending:false}).order('id',{ascending:false});
+  const {col,asc}=ordDiario, o={ascending:asc, nullsFirst:false};
+  let q = aplicarFiltros(sb.from('v_diario').select('*')).order(col,o);
+  if(col==='fecha') q=q.order('hora_inicio',o); else q=q.order('fecha',{ascending:false});
+  q=q.order('id',{ascending:asc && col==='fecha'});
   const {data,error} = await q.range(pagina*TAM, pagina*TAM+TAM-1);
   if(error) return fallo(error);
   filasFaenas.push(...data);
-  const html = data.map(tarjeta).join('');
-  if(reset) $('listaFaenas').innerHTML = html || '<div class="card">No hay registros con estos filtros.</div>';
-  else $('listaFaenas').insertAdjacentHTML('beforeend', html);
+  if(reset){
+    const flecha=k=>ordDiario.col===k?(ordDiario.asc?' ▲':' ▼'):' <span style="opacity:.3">▲▼</span>';
+    $('listaFaenas').innerHTML = `<div id="hojaDiario"><table><thead>
+      <tr><th class="c0">${esStaff?'<input type="checkbox" id="selTodos" title="Seleccionar los pendientes cargados" onclick="selPendientes(this.checked)">':''}</th>
+      ${COLS_DIARIO.map(([k,l,t],i)=>`<th class="ord ${t||''} ${i===0?'c1':''}" onclick="ordenarDiario('${k}')">${l}${flecha(k)}</th>`).join('')}</tr>
+      <tr class="tot"><th class="c0"></th><th class="c1" id="totReg">…</th><th colspan="6"></th><th class="n" id="totHoras"></th><th class="n" id="totSal"></th><th colspan="4"></th></tr>
+      </thead><tbody id="tbFaenas"></tbody></table></div>`;
+    if(!data.length) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default">No hay registros con estos filtros.</td></tr>`;
+  }
+  $('tbFaenas').insertAdjacentHTML('beforeend', data.map(filaDiario).join(''));
   $('btnMas').classList.toggle('oculto', data.length<TAM);
   pagina++;
   if(reset) resumenFaenas();
 }
-function tarjeta(f){
-  return `<div class="card reg" id="reg_${f.id}">
-    ${esStaff?`<input type="checkbox" class="selreg" value="${f.id}" ${f.validada?'disabled':''} title="Seleccionar">`:''}
-    <div class="cuerpo-reg" onclick="abrirFaena(${f.id})">
-    <div class="cab"><span><b>${fechaES(f.fecha)}</b> · <span class="tipo">${esc(f.faena)}</span></span>
-      ${esStaff?`<span class="coste">${eur(f.salario)}</span>`:''}</div>
-    <div>👷 <b>${esc(f.trabajador)}</b>${f.tipo_trabajador==='manijero'?` · cuadrilla de ${f.personas}`:''}
-      · ${horario(f)} · <b>${hh(f.horas)} h</b>${f.peonada?' · peonada':''}</div>
-    <div class="meta">${esc(f.parcela)}${f.cultivo?' · '+esc(f.cultivo):''} · 🌾 ${f.campana_numero}${f.maquina?' · 🚜 '+esc(f.maquina):''}
-      ${f.productos?' · 🧪 '+esc(f.productos.replace(/\n/g,', ')):''}</div>
-    <div style="margin-top:6px">${f.importado?'<span class="etq ok" style="background:#e8eef7;color:#33507a">Importado</span>':''}${f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>'}
-      ${f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':''}
-      ${esStaff&&f.lineas_sin_tarifa>0?'<span class="aviso">⚠ falta alguna tarifa</span>':''}
-      ${esStaff&&f.creado_por_nombre?`<span class="meta"> · registró ${esc(f.creado_por_nombre)}</span>`:''}</div>
-    ${f.observaciones?`<div class="meta">${esc(f.observaciones)}</div>`:''}</div>
-    ${esStaff&&!f.validada?`<button class="btn mini" onclick="validar([${f.id}])">✓ Validar</button>`:''}</div>`;
+function filaDiario(f){
+  const noche = f.hora_inicio && f.hora_fin && aMin(f.hora_fin)<=aMin(f.hora_inicio);
+  const est = (f.validada?'<span class="ico" title="Validado" style="color:var(--verde)">✓</span>':'<span class="ico" title="Pendiente de validar">🟠</span>')
+    + (f.importado?`<span class="ico" title="Importado (nº ${esc(f.codigo_origen)})">📥</span>`:'') + (f.borrar_solicitado?'<span class="ico" title="Marcado para borrar">🗑</span>':'');
+  return `<tr id="reg_${f.id}" class="${f.validada?'':'pend'}" onclick="abrirFaena(${f.id})">
+    <td class="c0" onclick="event.stopPropagation()">${esStaff&&!f.validada?`<input type="checkbox" class="selreg" value="${f.id}"> `:''}${est}</td>
+    <td class="c1">${fechaES(f.fecha)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
+    <td class="n">${f.tipo_trabajador==='manijero'?f.personas:''}</td>
+    <td>${hora(f.hora_inicio)}</td><td>${hora(f.hora_fin)}${noche?' <span class="meta">+1</span>':''}</td>
+    <td class="n">${hh(f.horas)}</td>
+    <td class="n">${esStaff?eur(f.salario):''}${esStaff&&f.lineas_sin_tarifa>0?' <span title="Falta alguna tarifa">⚠</span>':''}</td>
+    <td>${f.campana_numero}${f.campana_id?'':'*'}</td>
+    <td class="obs" title="${esc(f.observaciones||'')}">${esc(f.observaciones||'')}</td>
+    <td>${esc(f.maquina||'')}</td>
+    <td class="prod" title="${esc((f.productos||'').replace(/\n/g,', '))}">${esc((f.productos||'').replace(/\n/g,', '))}</td></tr>`;
 }
 async function resumenFaenas(){
-  try{
-    const d=await todo(()=>aplicarFiltros(sb.from('v_diario').select('horas,salario,validada')));
-    const h=d.reduce((s,f)=>s+Number(f.horas),0), c=d.filter(f=>f.validada).reduce((s,f)=>s+Number(f.salario),0);
-    const p=d.filter(f=>!f.validada).length;
-    $('kpiFaenas').innerHTML = `<div class="kpi"><b>${d.length}</b><span>registros</span></div>
-      <div class="kpi"><b>${hh(h)}</b><span>horas</span></div>
-      <div class="kpi"><b>${p}</b><span>pendientes de validar</span></div>
-      ${esStaff?`<div class="kpi"><b>${eur(c)}</b><span>salarios validados</span></div>`:''}`;
-  }catch(e){ fallo(e); }
+  const {data,error}=await sb.rpc('totales_diario',{p:filtrosDiario()});
+  if(error) return fallo(error);
+  const t=data?.[0]||{registros:0,horas:0,salario:0,salario_validado:0,pendientes:0};
+  $('kpiFaenas').innerHTML = `<div class="kpi"><b>${num(t.registros,0)}</b><span>registros</span></div>
+    <div class="kpi"><b>${hh(t.horas)}</b><span>horas</span></div>
+    <div class="kpi"><b>${num(t.pendientes,0)}</b><span>pendientes de validar</span></div>
+    ${esStaff?`<div class="kpi"><b>${eur(t.salario_validado)}</b><span>salarios validados</span></div>`:''}`;
+  if($('totReg')){ $('totReg').textContent=`Total: ${num(t.registros,0)}`; $('totHoras').textContent=hh(t.horas); $('totSal').textContent=esStaff?eur(t.salario):''; }
+  $('btnMas').textContent = `Cargar 100 más (mostrando ${num(filasFaenas.length,0)} de ${num(t.registros,0)})`;
 }
-function selPendientes(){ document.querySelectorAll('.selreg:not(:disabled)').forEach(c=>c.checked=true); }
+function selPendientes(marcar=true){
+  document.querySelectorAll('.selreg').forEach(c=>c.checked=marcar);
+  if($('selTodos')) $('selTodos').checked=marcar;
+}
 function validarSeleccion(){
   const ids=[...document.querySelectorAll('.selreg:checked')].map(c=>Number(c.value));
   if(!ids.length) return toast('Selecciona algún registro pendiente', true);
@@ -1833,8 +1883,8 @@ function facetas(rows, dims, sel){
 }
 const rangoAnio = (x,campo,y) => y ? x.gte(campo,y+'-01-01').lte(campo,y+'-12-31') : x;
 const PROG={
-  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffEstado'],
-             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),...estadoP($('ffEstado').value)})},
+  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado'],
+             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),campana:vf('ffCampana'),...estadoP($('ffEstado').value)})},
   revision: {dims:{trabajador_id:'rvTrab',parcela_id:'rvParcela'}, otros:['rvDesde','rvHasta'],
              base:()=>({desde:vf('rvDesde'),hasta:vf('rvHasta'),validada:false})},
   detalle:  {dims:{parcela_id:'dtParcela',cultivo_id:'dtCultivo',faena_id:'dtTipo',trabajador_id:'dtTrab'}, otros:['dtDesde','dtHasta','dtCampana','dtEstado'],
