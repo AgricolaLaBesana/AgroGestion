@@ -240,6 +240,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label>Hasta<input type="date" id="ffHasta"></label>
       <label class="staff">Trabajador<select id="ffTrab"></select></label>
       <label>Parcela<select id="ffParcela"></select></label>
+      <label>Faena<select id="ffFaena"></select></label>
+      <label>Producto<select id="ffProducto"></select></label>
       <label>Estado<select id="ffEstado">
         <option value="">Todos</option><option value="pend">Pendientes de validar</option>
         <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
@@ -655,7 +657,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.3 · 08/12/2026';
+const VERSION = '7.4 · 08/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -755,6 +757,7 @@ function verVista(v){
   document.querySelectorAll('.vista').forEach(s=>s.classList.toggle('oculto', s.id!=='v-'+v));
   if(v==='faenas') cargarFaenas(true);
   if(v==='inicio') cargarInicio();
+  if(PROG[v]) progresivo(v);
   if(v==='maestros') pintarSubMaestros();
   if(v==='usuarios') cargarUsuarios();
   if(v==='borrados') cargarBorrados();
@@ -879,6 +882,7 @@ function rellenarSelects(){
   $('ffParcela').innerHTML=opciones('parcelas',true,'Todas'); $('fiParcela').innerHTML=opciones('parcelas',true,'Todas');
   $('fiCultivo').innerHTML=opciones('cultivos',true,'Todos');
   $('ffTrab').innerHTML=opciones('trabajadores',true,'Todos');
+  $('ffFaena').innerHTML=opciones('faenas',true,'Todas'); $('ffProducto').innerHTML=opciones('productos',true,'Todos');
   for(const id of ['rvTrab','dtTrab','fiTrab']) $(id).innerHTML=opciones('trabajadores',true,'Todos');
   for(const id of ['rvParcela','dtParcela','cpParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
   for(const id of ['dtCultivo','cpCultivo']) $(id).innerHTML=opciones('cultivos',true,'Todos');
@@ -889,6 +893,7 @@ function rellenarSelects(){
   for(const id of ['ccParcela','maParcela','avParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
   $('maTipo').innerHTML=opciones('tipos_materia',true,'Todos');
   const v=$('stTrab').value; $('stTrab').innerHTML=opciones('trabajadores',true); if(v) $('stTrab').value=v;
+  if(typeof vistaActual!=='undefined' && PROG[vistaActual]) progresivo(vistaActual);
 }
 function vigente(lista, fk, id, fecha){
   return (lista||[]).filter(r=>(fk?r[fk]==id:true) && r.desde<=fecha).sort((a,b)=>b.desde.localeCompare(a.desde))[0];
@@ -1148,6 +1153,8 @@ function aplicarFiltros(q){
   if($('ffHasta').value) q=q.lte('fecha',$('ffHasta').value);
   if(esStaff && $('ffTrab').value) q=q.eq('trabajador_id',$('ffTrab').value);
   if($('ffParcela').value) q=q.eq('parcela_id',$('ffParcela').value);
+  if($('ffFaena').value) q=q.eq('faena_id',$('ffFaena').value);
+  if($('ffProducto').value) q=q.contains('producto_ids',[Number($('ffProducto').value)]);
   const e=$('ffEstado').value;
   if(e==='pend') q=q.eq('validada',false); if(e==='ok') q=q.eq('validada',true); if(e==='borrar') q=q.eq('borrar_solicitado',true);
   return q;
@@ -1808,6 +1815,91 @@ async function mantener(tabla,id){
   const r=(M[tabla]||[]).find(x=>x.id===id); if(r) r.borrar_solicitado=false;
   toast('Se mantiene'); cargarBorrados(); contadores();
 }
+
+// ---------------------------------------------------------------- FILTROS PROGRESIVOS
+// Cada lista de un filtro muestra solo lo que aparece en los registros que cumplen los demás filtros
+// (fechas, estado, campaña y el resto de listas). Si lo elegido se queda sin registros, vuelve a "Todos".
+const DIM_TABLA={trabajador_id:'trabajadores',parcela_id:'parcelas',cultivo_id:'cultivos',faena_id:'faenas',
+  producto_id:'productos',tipo_materia_id:'tipos_materia',proveedor_id:'proveedores'};
+const vf = id => $(id).value || null;
+const estadoP = e => e==='pend' ? {validada:false} : e==='ok' ? {validada:true} : e==='borrar' ? {borrar:true} : {};
+// Facetas calculadas en el navegador (compras, campañas): por cada lista, los valores de las filas que cumplen las demás
+function facetas(rows, dims, sel){
+  const out={};
+  for(const d of dims){ const s=new Set();
+    for(const r of rows) if(dims.every(o=>o===d || !sel[o] || String(r[o])===String(sel[o]))) if(r[d]!=null) s.add(r[d]);
+    out[d]=[...s]; }
+  return out;
+}
+const rangoAnio = (x,campo,y) => y ? x.gte(campo,y+'-01-01').lte(campo,y+'-12-31') : x;
+const PROG={
+  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffEstado'],
+             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),...estadoP($('ffEstado').value)})},
+  revision: {dims:{trabajador_id:'rvTrab',parcela_id:'rvParcela'}, otros:['rvDesde','rvHasta'],
+             base:()=>({desde:vf('rvDesde'),hasta:vf('rvHasta'),validada:false})},
+  detalle:  {dims:{parcela_id:'dtParcela',cultivo_id:'dtCultivo',faena_id:'dtTipo',trabajador_id:'dtTrab'}, otros:['dtDesde','dtHasta','dtCampana','dtEstado'],
+             base:()=>({desde:vf('dtDesde'),hasta:vf('dtHasta'),campana:vf('dtCampana'),...estadoP($('dtEstado').value)})},
+  informes: {dims:{parcela_id:'fiParcela',cultivo_id:'fiCultivo',trabajador_id:'fiTrab'}, otros:['fiDesde','fiHasta'],
+             base:()=>({desde:vf('fiDesde'),hasta:vf('fiHasta'),validada:true})},
+  cuaderno: {dims:{parcela_id:'ccParcela'}, otros:['ccDesde','ccHasta','ccCampana','ccValidados'],
+             base:()=>({desde:vf('ccDesde'),hasta:vf('ccHasta'),campana:vf('ccCampana'),con_productos:true,validada:$('ccValidados').checked?true:null})},
+  materias: {dims:{parcela_id:'maParcela',tipo_materia_id:'maTipo'}, otros:['maDesde','maHasta','maCampana'],
+             base:()=>({desde:vf('maDesde'),hasta:vf('maHasta'),campana:vf('maCampana'),con_productos:true,validada:true})},
+  avisos:   {dims:{parcela_id:'avParcela'}, otros:['avDesde','avHasta'],
+             base:()=>({desde:vf('avDesde'),hasta:vf('avHasta'),con_productos:true})},
+  semtrab:  {dims:{trabajador_id:'stTrab'}, otros:['stViernes'], sinTodos:true,
+             base:()=>({desde:sumarDias($('stViernes').value,-6),hasta:$('stViernes').value})},
+  campanas: {dims:{parcela_id:'cpParcela',cultivo_id:'cpCultivo'}, otros:['cpSituacion'],
+             cliente:async sel=>{ const sit=$('cpSituacion').value;
+               return facetas(M.campanas.filter(c=>!sit || (sit==='curso' ? !c.fecha_fin : !!c.fecha_fin)), ['parcela_id','cultivo_id'], sel); }},
+  albaranes:{dims:{proveedor_id:'alProv'}, otros:['alDesde','alHasta','alEstado'],
+             cliente:async sel=>{ const rows=await todo(()=>{ let x=sb.from('albaranes').select('proveedor_id');
+               if(vf('alDesde')) x=x.gte('fecha',vf('alDesde')); if(vf('alHasta')) x=x.lte('fecha',vf('alHasta'));
+               if($('alEstado').value==='pend') x=x.is('factura_id',null); if($('alEstado').value==='fact') x=x.not('factura_id','is',null);
+               return x.order('id'); }); return facetas(rows,['proveedor_id'],sel); }},
+  facturas: {dims:{proveedor_id:'fcProv'}, otros:['fcAnio'],
+             cliente:async sel=>facetas(await todo(()=>rangoAnio(sb.from('facturas').select('proveedor_id'),'fecha',vf('fcAnio')).order('id')),['proveedor_id'],sel)},
+  compras:  {dims:{proveedor_id:'cmProv',producto_id:'cmProd'}, otros:['cmAnio','cmBase'],
+             cliente:async sel=>{ const base=$('cmBase').value==='factura'?'fecha_factura':'fecha_albaran';
+               return facetas(await todo(()=>rangoAnio(sb.from('v_compras').select('proveedor_id,producto_id'),base,vf('cmAnio')).order('id')),['proveedor_id','producto_id'],sel); }},
+  ajustes:  {dims:{producto_id:'ajFiltroProd'}, otros:['ajDesde','ajHasta'],
+             cliente:async sel=>{ const rows=await todo(()=>{ let x=sb.from('ajustes_existencias').select('producto_id');
+               if(vf('ajDesde')) x=x.gte('fecha',vf('ajDesde')); if(vf('ajHasta')) x=x.lte('fecha',vf('ajHasta')); return x.order('id'); });
+               return facetas(rows,['producto_id'],sel); }},
+};
+const progSeq={};
+async function progresivo(v){
+  const c=PROG[v]; if(!c || !esStaff) return;
+  const seq=progSeq[v]=(progSeq[v]||0)+1, quitados=[];
+  for(let vuelta=0; vuelta<3; vuelta++){
+    const sel=Object.fromEntries(Object.entries(c.dims).map(([d,id])=>[d,$(id).value||null]));
+    let res;
+    try{
+      if(c.cliente) res=await c.cliente(sel);
+      else {
+        const p={...c.base(), ...sel, dims:Object.keys(c.dims)};
+        for(const k in p) if(p[k]==null || p[k]==='') delete p[k];
+        const r=await sb.rpc('opciones_filtro',{p}); if(r.error) throw r.error; res=r.data||{};
+      }
+    } catch(e){ console.warn('filtros progresivos', e); return; }
+    if(seq!==progSeq[v]) return;            // ya hay una petición más reciente
+    let cambio=false;
+    for(const [d,id] of Object.entries(c.dims)){
+      const el=$(id), cur=el.value, ids=new Set((res[d]||[]).map(String));
+      if(!c.sinTodos && el.dataset.todos===undefined) el.dataset.todos = el.options[0]?.value==='' ? el.options[0].text : 'Todos';
+      el.innerHTML = opciones(DIM_TABLA[d], true, c.sinTodos?undefined:el.dataset.todos, r=>ids.has(String(r.id)));
+      if(c.sinTodos){
+        if(!el.options.length) el.innerHTML='<option value="">(sin registros esa semana)</option>';
+        el.value = ids.has(cur) ? cur : el.options[0].value;
+      } else if(cur && ids.has(cur)) el.value=cur;
+      else if(cur){ el.value=''; quitados.push(el.closest('label')?.firstChild?.textContent.trim()||d); cambio=true; }
+    }
+    if(!cambio) break;
+  }
+  if(quitados.length) toast('Sin registros con esos filtros: se ha quitado el filtro de '+quitados.join(', ').toLowerCase());
+}
+for(const [v,c] of Object.entries(PROG))
+  for(const id of [...Object.values(c.dims), ...c.otros]) $(id).addEventListener('change', ()=>progresivo(v));
 
 // ---------------------------------------------------------------- RESUMEN POR CULTIVO (inicio del administrador)
 const RS_SERIES=[['sueldos','Sueldos','#257de0'],['abonos','Abonos','#f47230'],['otros_productos','Resto de productos','#00b894'],['maquinaria','Maquinaria','#f2a600']];
