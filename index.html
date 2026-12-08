@@ -8,19 +8,24 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style id="estiloPagina">@page{size:A4 portrait;margin:10mm}</style>
 <style>
-:root{--verde:#2f5d34;--verde2:#4b8a50;--claro:#eef4ec;--tierra:#8a6a3b;--txt:#1e2a1f;--gris:#6b766c;--borde:#d6dfd3;--rojo:#b3261e;--ambar:#b26a00;--fondo:#f7f8f4;--menu:230px}
+:root{--verde:#2f5d34;--verde2:#4b8a50;--claro:#eef4ec;--tierra:#8a6a3b;--txt:#1e2a1f;--gris:#6b766c;--borde:#d6dfd3;--rojo:#b3261e;--ambar:#b26a00;--fondo:#f7f8f4;--menu:205px}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);background:var(--fondo);font-size:16px}
-header{background:var(--verde);color:#fff;height:52px;padding:0 14px;display:flex;align-items:center;gap:12px;position:fixed;top:0;left:0;right:0;z-index:20}
+header{background:#fff;color:var(--verde);height:48px;padding:0 12px;display:none;align-items:center;gap:10px;position:fixed;top:0;left:0;right:0;z-index:20;border-bottom:1px solid var(--borde)}
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header small{opacity:.85;white-space:nowrap}
-#btnMenu{display:none;background:none;border:0;color:#fff;font-size:26px;cursor:pointer;padding:0 4px}
-aside{position:fixed;top:52px;left:0;bottom:0;width:var(--menu);background:#fff;border-right:1px solid var(--borde);overflow-y:auto;z-index:15;padding:10px 0}
-aside button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-left:4px solid transparent;padding:12px 16px;font-size:15px;color:var(--txt);cursor:pointer;text-align:left}
+header small{color:var(--gris);white-space:nowrap;font-size:12px}
+#btnMenu{display:none;background:none;border:0;color:var(--verde);font-size:24px;cursor:pointer;padding:0 4px}
+aside{position:fixed;top:0;left:0;bottom:0;width:var(--menu);background:#fff;border-right:1px solid var(--borde);overflow-y:auto;z-index:15;padding:0 0 10px}
+#marca{padding:12px 14px 10px;border-bottom:1px solid var(--borde);background:var(--claro)}
+#marca .nom{font-weight:700;color:var(--verde);font-size:16px}
+#marca div{font-size:12px;color:var(--gris);margin-top:2px}
+#marca .usu{color:var(--txt);font-weight:600;font-size:13px;margin-top:6px}
+#marca button{margin-top:8px;padding:4px 10px;font-size:12px}
+aside button{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;border-left:3px solid transparent;padding:6px 12px;font-size:13px;color:var(--txt);cursor:pointer;text-align:left}
 aside button:hover{background:var(--claro)}
 aside button.on{border-left-color:var(--verde);background:var(--claro);color:var(--verde);font-weight:600}
 aside .sep{height:1px;background:var(--borde);margin:8px 12px}
-aside .grupo{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris);padding:14px 16px 4px;border-top:1px solid var(--borde);margin-top:6px}
+aside .grupo{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris);padding:9px 12px 2px;border-top:1px solid var(--borde);margin-top:4px}
 .rev table{font-size:13px}
 .rev td{padding:4px;vertical-align:middle}
 .rev input,.rev select{font-size:13px;padding:5px 6px;margin:0;min-width:0}
@@ -32,13 +37,15 @@ aside .grupo{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:
 .rev tr.pend-fila td:first-child{box-shadow:inset 4px 0 0 var(--ambar)}
 .hoja tr.dia td{background:#eef4ec;font-weight:700}
 .hoja tr.subtotal td{font-weight:600;border-top:1.5px solid #777}
-aside .badge{margin-left:auto;background:var(--ambar);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px}
+aside .badge{margin-left:auto;background:var(--ambar);color:#fff;border-radius:10px;font-size:11px;padding:0 6px}
 #velo{display:none}
-main{margin-left:var(--menu);padding:68px 18px 90px;max-width:calc(1200px + var(--menu))}
+main{margin-left:var(--menu);padding:18px 18px 90px;max-width:calc(1200px + var(--menu))}
 body.sin-sesion aside,body.sin-sesion #btnMenu{display:none!important}
 body.sin-sesion main{margin-left:0}
 body.solo-parte aside,body.solo-parte #btnMenu,body.solo-parte #velo{display:none!important}
-body.solo-parte main{margin-left:0;max-width:760px;margin:0 auto}
+body.solo-parte main{margin-left:0;max-width:760px;margin:0 auto;padding-top:62px}
+body.solo-parte header{display:flex}
+body.sin-sesion header{display:none!important}
 .parte-ok{border-left:4px solid var(--verde2)}
 .card{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:14px;margin-bottom:12px}
 .fila{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -108,6 +115,15 @@ dialog h2{margin:0 0 10px;font-size:18px}
 .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .kpi{flex:1 1 130px;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px}
 .kpi b{display:block;font-size:20px;color:var(--verde)}
+.rsLey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:4px 0 12px}
+.rsLey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rsFila{display:grid;grid-template-columns:130px 1fr 92px;align-items:center;gap:10px;margin:7px 0;font-size:13px}
+.rsFila .nom{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsBarra{display:flex;gap:2px;height:20px}
+.rsBarra span{height:100%;min-width:0;cursor:default}
+.rsBarra span:first-child{border-radius:4px 0 0 4px}.rsBarra span:last-child{border-radius:0 4px 4px 0}.rsBarra span:only-child{border-radius:4px}
+.rsFila .tot{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+@media (max-width:600px){.rsFila{grid-template-columns:90px 1fr 78px;font-size:12px}}
 .kpi span{font-size:13px;color:var(--gris)}
 .fab{position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;font-size:30px;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:8}
 /* Hojas imprimibles */
@@ -118,11 +134,11 @@ dialog h2{margin:0 0 10px;font-size:18px}
 .hoja th,.hoja td{border:1px solid #bbb;padding:5px 6px}
 .hoja .firma{margin-top:30px;font-size:12px;color:var(--gris)}
 @media (max-width:900px){
-  #btnMenu{display:block}
-  aside{transform:translateX(-100%);transition:transform .2s;box-shadow:2px 0 10px rgba(0,0,0,.2)}
+  header{display:flex} #btnMenu{display:block}
+  aside{top:48px;transform:translateX(-100%);transition:transform .2s;box-shadow:2px 0 10px rgba(0,0,0,.2)}
   body.menu-abierto aside{transform:none}
-  body.menu-abierto #velo{display:block;position:fixed;inset:52px 0 0 0;background:rgba(0,0,0,.3);z-index:14}
-  main{margin-left:0;padding:64px 10px 90px}
+  body.menu-abierto #velo{display:block;position:fixed;inset:48px 0 0 0;background:rgba(0,0,0,.3);z-index:14}
+  main{margin-left:0;padding:60px 10px 90px}
   header h1{font-size:16px} header small{font-size:12px}
   th,td{padding:6px}
 }
@@ -145,12 +161,20 @@ dialog h2{margin:0 0 10px;font-size:18px}
 <header>
   <button id="btnMenu" onclick="document.body.classList.toggle('menu-abierto')" aria-label="Menú">☰</button>
   <h1>🌱 AgroGestión A70</h1>
-  <small id="quien"></small><small class="verApp" style="opacity:.6"></small>
-  <button id="btnSalir" class="btn sec mini oculto" onclick="salir()">Salir</button>
+  <small id="quien"></small>
+  <button id="btnSalir2" class="btn sec mini oculto" onclick="salir()">Salir</button>
 </header>
 <div id="velo" onclick="document.body.classList.remove('menu-abierto')"></div>
 
 <aside id="menu">
+  <div id="marca">
+    <div class="nom">🌱 AgroGestión A70</div>
+    <div class="usu" id="mqUsuario"></div>
+    <div>Versión <span id="mqVersion"></span></div>
+    <div id="mqFecha"></div>
+    <button id="btnSalir" class="btn sec mini oculto" onclick="salir()">Salir</button>
+  </div>
+  <button data-v="inicio" class="admin">🏠 Resumen por cultivo</button>
   <button data-v="faenas" class="on">📋 <span id="mnFaenas">Diario</span></button>
   <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
   <div class="grupo staff">Compras y existencias</div>
@@ -178,13 +202,25 @@ dialog h2{margin:0 0 10px;font-size:18px}
 <main>
   <!-- LOGIN -->
   <section id="login" class="card oculto">
-    <h2>Acceso</h2>
+    <h2>🌱 AgroGestión A70</h2>
     <form id="fLogin">
-      <label>Email<input type="email" id="lEmail" required autocomplete="username"></label><br>
+      <label>Usuario<input type="text" id="lEmail" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre de usuario o correo"></label><br>
       <label>Contraseña<input type="password" id="lPass" required autocomplete="current-password"></label><br>
       <button class="btn" style="width:100%">Entrar</button>
     </form>
     <p class="meta" style="text-align:center;margin-bottom:0">Versión <span class="verApp"></span></p>
+  </section>
+
+  <!-- RESUMEN POR CULTIVO (inicio del administrador) -->
+  <section id="v-inicio" class="vista oculto">
+    <h2 class="tit">Resumen de gastos por cultivo</h2>
+    <div class="filtros no-print">
+      <label style="max-width:260px">Campaña<select id="rsCampana" onchange="cargarInicio()"></select></label>
+    </div>
+    <p class="aviso" id="rsNota" style="margin-top:4px"></p>
+    <div id="rsKpi" class="kpis"></div>
+    <div class="card"><div class="rsLey" id="rsLey"></div><div id="rsGraf"></div></div>
+    <div class="tabla" id="rsTabla"></div>
   </section>
 
   <!-- PARTE DE TRABAJO (trabajadores) -->
@@ -493,6 +529,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <h2 class="tit">Usuarios</h2>
     <div class="card" style="font-size:14px">
       Los usuarios se crean en <b>Supabase → Authentication → Users → Add user</b> (marcar “Auto Confirm User”) y entran con rol <b>Usuario</b>.
+      Para un usuario sin correo, pon como email su nombre de usuario terminado en <b>@a70.local</b> (por ejemplo <code>juan@a70.local</code>): entrará escribiendo solo <b>juan</b>.
       Aquí les pones nombre, rol y, si son trabajadores, el trabajador al que corresponden (necesario para que registren sus faenas).
     </div>
     <div id="listaUsuarios" class="tabla"></div>
@@ -618,7 +655,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.2 · 08/12/2026';
+const VERSION = '7.3 · 08/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -661,11 +698,15 @@ async function todo(query){
 // ---------------------------------------------------------------- ACCESO
 $('fLogin').addEventListener('submit', async e=>{
   e.preventDefault();
-  const {error} = await sb.auth.signInWithPassword({email:$('lEmail').value.trim(), password:$('lPass').value});
-  if(error) return toast('Email o contraseña incorrectos', true);
+  const {error} = await sb.auth.signInWithPassword({email:emailDeUsuario($('lEmail').value), password:$('lPass').value});
+  if(error) return toast('Usuario o contraseña incorrectos', true);
   iniciar();
 });
 async function salir(){ await sb.auth.signOut(); location.reload(); }
+// Usuarios sin correo: se crean en Supabase como nombre@a70.local y entran escribiendo solo el nombre
+const DOMINIO_USUARIOS = '@a70.local';
+function emailDeUsuario(t){ t=t.trim().toLowerCase(); return t.includes('@') ? t : t + DOMINIO_USUARIOS; }
+function nomUsuario(email){ return (email||'').endsWith(DOMINIO_USUARIOS) ? email.slice(0,-DOMINIO_USUARIOS.length) : (email||''); }
 
 async function iniciar(){
   const {data:{session}} = await sb.auth.getSession();
@@ -679,8 +720,12 @@ async function iniciar(){
   }
   perfil=data; esAdmin=perfil.rol==='admin'; esStaff=esAdmin||perfil.rol==='supervisor';
   document.body.classList.remove('sin-sesion');
-  $('login').classList.add('oculto'); $('btnSalir').classList.remove('oculto');
-  $('quien').textContent = `${perfil.nombre||perfil.email} · ${ROLES[perfil.rol]}`;
+  $('login').classList.add('oculto'); $('btnSalir').classList.remove('oculto'); $('btnSalir2').classList.remove('oculto');
+  $('quien').textContent = `${perfil.nombre||nomUsuario(perfil.email)} · ${ROLES[perfil.rol]}`;
+  $('mqUsuario').textContent = `👤 ${perfil.nombre||nomUsuario(perfil.email)} · ${ROLES[perfil.rol]}`;
+  $('mqVersion').textContent = VERSION.split(' · ')[0];
+  const fh=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('mqFecha').textContent = '📅 ' + fh.charAt(0).toUpperCase() + fh.slice(1);
   document.querySelectorAll('.staff').forEach(e=>e.classList.toggle('oculto', !esStaff));
   document.querySelectorAll('.admin').forEach(e=>e.classList.toggle('oculto', !esAdmin));
   if(!esStaff) document.body.classList.add('solo-parte');
@@ -697,7 +742,7 @@ async function iniciar(){
   ajTipoCambio();
   $('fiDesde').value=new Date().getFullYear()+'-01-01'; $('fiHasta').value=hoy();
   rellenarViernes();
-  verVista(esStaff?'faenas':'parte');
+  verVista(esAdmin?'inicio':esStaff?'faenas':'parte');
   contadores();
 }
 
@@ -709,6 +754,7 @@ function verVista(v){
   document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
   document.querySelectorAll('.vista').forEach(s=>s.classList.toggle('oculto', s.id!=='v-'+v));
   if(v==='faenas') cargarFaenas(true);
+  if(v==='inicio') cargarInicio();
   if(v==='maestros') pintarSubMaestros();
   if(v==='usuarios') cargarUsuarios();
   if(v==='borrados') cargarBorrados();
@@ -750,7 +796,7 @@ const DEF = {
   maquinas:{titulo:'Maquinaria', campos:[{k:'nombre',l:'Nombre',req:1},{k:'tipo',l:'Tipo'},{k:'matricula',l:'Matrícula'},{k:'notas',l:'Notas',t:'textarea'}],
     tarifa:{tabla:'tarifas_maquina', fk:'maquina_id', valores:[{k:'euros_hora',l:'€/hora'}]}},
   productos:{titulo:'Productos', campos:[{k:'nombre',l:'Nombre comercial',req:1},
-    {k:'tipo',l:'Tipo',t:'select',ops:[['Fitosanitario','Fitosanitario'],['Fertilizante','Fertilizante'],['Semilla/Planta','Semilla/Planta'],['Otro','Otro']]},
+    {k:'tipo',l:'Tipo',t:'select',ops:[['Fitosanitario','Fitosanitario'],['Fertilizante','Fertilizante (abono)'],['Semilla/Planta','Semilla/Planta'],['Otro','Otro']]},
     {k:'unidad',l:'Unidad (kg, L, ud…)',req:1},{k:'registro',l:'Nº registro'},
     {k:'densidad',l:'Densidad kg/L (líquidos)',t:'number',d:4},{k:'plazo_seguridad',l:'Plazo de seguridad (días)',t:'number',d:0},
     {k:'stock_minimo',l:'Stock mínimo',t:'number',d:3},
@@ -1763,12 +1809,43 @@ async function mantener(tabla,id){
   toast('Se mantiene'); cargarBorrados(); contadores();
 }
 
+// ---------------------------------------------------------------- RESUMEN POR CULTIVO (inicio del administrador)
+const RS_SERIES=[['sueldos','Sueldos','#257de0'],['abonos','Abonos','#f47230'],['otros_productos','Resto de productos','#00b894'],['maquinaria','Maquinaria','#f2a600']];
+async function cargarInicio(){
+  const selC=$('rsCampana');
+  if(!selC.options.length){
+    const {data} = await sb.rpc('anios_campana');
+    selC.innerHTML = '<option value="">En curso</option>' + (data||[]).map(a=>`<option value="${a}">Campaña ${a}</option>`).join('');
+  }
+  const camp = selC.value ? Number(selC.value) : null;
+  $('rsNota').textContent = camp ? `Registros validados de la campaña ${camp} (los que no tienen campaña cuentan en el año de su fecha).`
+    : `Campañas abiertas hoy; en las parcelas sin campaña abierta, el año ${new Date().getFullYear()}. Solo registros validados.`;
+  $('rsGraf').innerHTML='<p class="meta">Calculando…</p>';
+  const {data, error} = await sb.rpc('resumen_cultivos', camp ? {p_campana:camp} : {});
+  if(error) return fallo(error);
+  const filas=(data||[]).map(r=>({...r, ...Object.fromEntries(['sueldos','abonos','otros_productos','maquinaria','total'].map(k=>[k,Number(r[k])||0]))}));
+  const T={}; for(const [k] of [...RS_SERIES,['total']]) T[k]=filas.reduce((a,r)=>a+r[k],0);
+  const pc=v=>T.total?` · ${Math.round(v/T.total*100)} %`:'';
+  $('rsKpi').innerHTML = `<div class="kpi"><b>${eur(T.total)}</b><span>Gasto total</span></div>` +
+    RS_SERIES.map(([k,n,c])=>`<div class="kpi"><b>${eur(T[k])}</b><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px"></i>${n}${pc(T[k])}</span></div>`).join('');
+  $('rsLey').innerHTML = RS_SERIES.map(([k,n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('');
+  const max=Math.max(...filas.map(r=>r.total),0);
+  $('rsGraf').innerHTML = filas.length ? filas.map(r=>`<div class="rsFila"><div class="nom" title="${esc(r.cultivo)}">${esc(r.cultivo)}</div>
+      <div class="rsBarra" style="width:${max?Math.max(r.total/max*100,0.5):0}%">${RS_SERIES.filter(([k])=>r[k]>0).map(([k,n,c])=>
+        `<span style="flex:${r[k]} 1 0;background:${c}" title="${esc(r.cultivo)} · ${n}: ${eur(r[k])} (${r.total?Math.round(r[k]/r.total*100):0} %)"></span>`).join('')}</div>
+      <div class="tot">${eur(r.total)}</div></div>`).join('')
+    : '<p class="meta">No hay gastos en este periodo.</p>';
+  $('rsTabla').innerHTML = filas.length ? `<table><tr><th>Cultivo</th>${RS_SERIES.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Total</th><th class="n">Registros</th></tr>
+    ${filas.map(r=>`<tr><td>${esc(r.cultivo)}</td>${RS_SERIES.map(([k])=>`<td class="n">${eur(r[k])}</td>`).join('')}<td class="n"><b>${eur(r.total)}</b></td><td class="n">${num(r.registros,0)}</td></tr>`).join('')}
+    <tr class="subtotal"><td><b>TOTAL</b></td>${RS_SERIES.map(([k])=>`<td class="n"><b>${eur(T[k])}</b></td>`).join('')}<td class="n"><b>${eur(T.total)}</b></td><td class="n">${num(filas.reduce((a,r)=>a+Number(r.registros),0),0)}</td></tr></table>` : '';
+}
+
 // ---------------------------------------------------------------- USUARIOS
 async function cargarUsuarios(){
   const {data,error}=await sb.from('perfiles').select('*').order('email'); if(error) return fallo(error);
   const optT = sel => `<option value="">— ninguno —</option>`+M.trabajadores.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.nombre)}</option>`).join('');
-  $('listaUsuarios').innerHTML=`<table><tr><th>Email</th><th>Nombre</th><th>Rol</th><th>Trabajador</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
-    <td>${esc(u.email)}</td><td><input id="un_${u.id}" value="${esc(u.nombre)}"></td>
+  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Trabajador</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
+    <td>${esc(nomUsuario(u.email))}</td><td><input id="un_${u.id}" value="${esc(u.nombre)}"></td>
     <td><select id="ur_${u.id}">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.rol===k?'selected':''}>${v}</option>`).join('')}</select></td>
     <td><select id="ut_${u.id}">${optT(u.trabajador_id)}</select></td>
     <td class="c"><input type="checkbox" id="ua_${u.id}" ${u.activo?'checked':''}></td>
