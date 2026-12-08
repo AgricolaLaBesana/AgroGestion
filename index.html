@@ -221,20 +221,19 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
   <!-- REVISIÓN (tabla editable) -->
   <section id="v-revision" class="vista oculto">
-    <h2 class="tit">Revisar registros</h2>
+    <h2 class="tit">Revisar registros <small class="aviso">(pendientes de validar)</small></h2>
     <div class="card fila">
       <label>Desde<input type="date" id="rvDesde"></label>
       <label>Hasta<input type="date" id="rvHasta"></label>
       <label>Trabajador<select id="rvTrab"></select></label>
       <label>Parcela<select id="rvParcela"></select></label>
-      <label>Estado<select id="rvEstado"><option value="">Todos</option><option value="pend">Pendientes de validar</option><option value="ok">Validados</option></select></label>
       <button class="btn sec" onclick="cargarRevision()">Filtrar</button>
     </div>
     <div class="fila" style="margin-bottom:10px;align-items:center">
       <button class="btn mini" onclick="validarSelRev()">✓ Validar seleccionados</button>
       <span id="rvInfo" class="aviso"></span>
     </div>
-    <p class="aviso" style="margin-top:0">Campaña con * = la parcela no tiene campaña definida en esa fecha (se usa el año de la faena). Edita directamente en la tabla y pulsa <b>Guardar</b> en la fila (se resalta en amarillo al cambiarla). Pulsa en los títulos con ▲▼ para ordenar. Los productos se editan con ✎.</p>
+    <p class="aviso" style="margin-top:0">Campaña con * = la parcela no tiene campaña definida en esa fecha (se usa el año de la faena). Edita directamente en la tabla y pulsa <b>Guardar</b> en la fila (se resalta en amarillo al cambiarla). Pulsa en los títulos con ▲▼ para ordenar. Los productos se editan con ✎. Aquí solo salen los registros <b>pendientes de validar</b>: al validarlos desaparecen de la lista (los validados se consultan y editan desde <b>Diario</b>).</p>
     <div id="rvTabla" class="tabla rev"></div>
   </section>
 
@@ -619,7 +618,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.1 · 08/12/2026';
+const VERSION = '7.2 · 08/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -688,7 +687,6 @@ async function iniciar(){
   try { await cargarMaestros(); } catch(e){ return fallo(e); }
   if(!esStaff && !perfil.trabajador_id) toast('Tu usuario no está vinculado a un trabajador: pide al administrador que lo vincule.', true);
   const d=new Date(); d.setDate(d.getDate()-30); $('ffDesde').value=ymd(d);
-  const d2=new Date(); d2.setDate(d2.getDate()-14); $('rvDesde').value=ymd(d2);
   $('dtDesde').value=new Date().getFullYear()+'-01-01'; $('dtHasta').value=hoy();
   const ini=new Date().getFullYear()+'-01-01';
   for(const id of ['alDesde','ajDesde','ccDesde','maDesde','avDesde']) $(id).value=ini;
@@ -1620,8 +1618,7 @@ async function cargarRevision(){
       if($('rvHasta').value) x=x.lte('fecha',$('rvHasta').value);
       if($('rvTrab').value) x=x.eq('trabajador_id',$('rvTrab').value);
       if($('rvParcela').value) x=x.eq('parcela_id',$('rvParcela').value);
-      if($('rvEstado').value==='pend') x=x.eq('validada',false);
-      if($('rvEstado').value==='ok') x=x.eq('validada',true);
+      x=x.eq('validada',false);   // solo pendientes de validar
       return x.order('fecha',{ascending:false}).order('id'); });
   }catch(e){ return fallo(e); }
   pintarRevision();
@@ -1661,7 +1658,7 @@ function filaRev(r){
       <div class="meta">${esc(r.creado_por_nombre)}</div></td>
     <td class="n">${eur(r.salario)}${r.lineas_sin_tarifa>0?'<div class="aviso">⚠ sin tarifa</div>':''}</td>
     <td style="white-space:nowrap"><button class="btn mini" data-guardar disabled onclick="guardarFilaRev(${r.id})">Guardar</button>
-      <button class="btn sec mini" onclick="validarFilaRev(${r.id})">${r.validada?'Quitar valid.':'✓ Validar'}</button></td></tr>`;
+      <button class="btn sec mini" onclick="validarFilaRev(${r.id})">✓ Validar</button></td></tr>`;
 }
 function pintarRevision(){
   const f=ORD_REV[rev.orden];
@@ -1671,9 +1668,8 @@ function pintarRevision(){
     ${th('fecha','Fecha')}${th('trabajador','Trabajador')}<th>Pers.</th>${th('parcela','Parcela')}<th>Cultivo</th>${th('faena','Faena')}${th('campana','Campaña')}
     <th>Inicio</th><th>Peon.</th><th>Fin</th><th class="n">Horas</th><th>Máquina</th><th>Productos</th><th>Observaciones</th>${th('estado','Estado')}
     <th class="n">Salario</th><th></th></tr>${filas.map(filaRev).join('')}</table>`
-    + (filas.length?'':'<p style="padding:10px">No hay registros con estos filtros.</p>');
-  const p=rev.filas.filter(r=>!r.validada).length;
-  $('rvInfo').textContent = `${rev.filas.length} registros · ${p} pendientes de validar` + (rev.filas.length>400?' · acota el periodo para que la tabla vaya más ágil':'');
+    + (filas.length?'':'<p style="padding:10px">✅ No hay registros pendientes de validar con estos filtros.</p>');
+  $('rvInfo').textContent = `${rev.filas.length} registros pendientes de validar` + (rev.filas.length>400?' · acota el periodo para que la tabla vaya más ágil':'');
 }
 function ajustarFilaRev(tr){
   const g=k=>tr.querySelector(`[data-k="${k}"]`);
@@ -1715,14 +1711,18 @@ async function recargarFilaRev(id){
   const {data,error}=await sb.from('v_diario').select('*').eq('id',id).single(); if(error) return fallo(error);
   const i=rev.filas.findIndex(r=>r.id===id); rev.filas[i]=data;
   $('rv_'+id).outerHTML = filaRev(data);
-  const p=rev.filas.filter(r=>!r.validada).length; $('rvInfo').textContent=`${rev.filas.length} registros · ${p} pendientes de validar`;
+  $('rvInfo').textContent=`${rev.filas.length} registros pendientes de validar`;
 }
 async function validarFilaRev(id){
   const tr=$('rv_'+id);
   if(tr.classList.contains('cambiado') && !(await guardarFilaRev(id))) return;
-  const r=rev.filas.find(x=>x.id===id);
-  const {error}=await sb.from('diario').update({validada:!r.validada}).eq('id',id); if(error) return fallo(error);
-  await recargarFilaRev(id); toast(r.validada?'Validación retirada':'Registro validado'); contadores();
+  const {error}=await sb.from('diario').update({validada:true}).eq('id',id); if(error) return fallo(error);
+  quitarFilaRev(id); toast('Registro validado'); contadores();
+}
+function quitarFilaRev(id){
+  rev.filas=rev.filas.filter(r=>r.id!==id); $('rv_'+id)?.remove();
+  $('rvInfo').textContent = `${rev.filas.length} registros pendientes de validar`;
+  if(!rev.filas.length) pintarRevision();
 }
 async function validarSelRev(){
   const ids=[...document.querySelectorAll('.rvsel:checked')].map(c=>Number(c.value));

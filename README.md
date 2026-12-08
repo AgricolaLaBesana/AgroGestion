@@ -1,4 +1,4 @@
-# AgroGestión A70: diario de faenas, compras y existencias (versión 7)
+# AgroGestión A70: diario de faenas, compras y existencias (versión 7.2)
 
 Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de datos en Supabase. Funciona en móvil, tablet y PC.
 
@@ -7,13 +7,15 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 ### Novedades de la versión 7: importación del diario antiguo
 - **Registros importados:** los 24.951 registros del sistema anterior (2020–2026) se cargan como *importados*. Conservan sus horas, nº de personas, unidades, precio e **importe original**, y vienen ya validados. Cuentan en todos los informes.
   - Los de 2024 a 2026 tienen horario; los anteriores y los de importe fijo (plus de manijero, destajos) aparecen "sin horario".
-  - Son de **solo lectura**: no se modifican, pero el administrador puede borrarlos.
+  - **Se pueden editar** (Administrador y Supervisor): fecha, trabajador, parcela, cultivo, faena, superficie, máquina, productos y observaciones. Cuentan a todos los efectos: informes, existencias y PMP de productos, cuaderno de campo, avisos de límites y coste de maquinaria.
+  - **No se pueden modificar** las personas, las horas (ni el horario) ni el salario original. La base de datos lo impide aunque se intente.
+  - El coste de máquina se calcula como horas × €/h de la máquina. En los registros de importe fijo, que no tienen horas, ese coste es 0.
 - **Parcelas:** nuevo campo **tipo**, que puede ser *Parcela* o *Centro de gasto* (almacenes, maquinaria, obras, casetas…).
 - **Faenas:** nuevo campo **grupo** (COGIDA, PODA DE INVIERNO, PORTE…). En *Costes agrupados* se puede agrupar por grupo de faena.
 - **Tarifas:** se crea la tarifa €/h actual de cada trabajador (último €/jornal ÷ 6,5) para los partes nuevos. El plus de manijero hay que ponerlo a mano en Maestros → Trabajadores.
 
 **Cómo importar:**
-1. Ejecuta `actualizacion_v7.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
+1. Ejecuta `actualizacion_v7_1.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
 2. Descomprime `importacion_diario.zip` y ejecuta sus archivos SQL en orden, del 1 al 9 (ver `LEEME_importacion.txt`).
 3. El último archivo compara año a año con el Excel: todas las filas deben decir **OK**.
 
@@ -74,8 +76,8 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
   - **Usuario** (trabajador): solo mete partes de trabajo (hoy y 7 días atrás); no ve nada más del programa.
 - **Validación**: lo que registra un Usuario queda *pendiente de validar* y no cuenta en los informes hasta que se valida. Lo que registran el Administrador o el Supervisor queda validado directamente.
 - **Menú**: Faenas · Revisar registros · *Informes en papel* (pago semanal y semanal por trabajador) · *Informes en pantalla* (registros con filtros, costes agrupados y costes por campaña) · *Administración*.
-- **Revisar registros** (Administrador y Supervisor): una tabla editable con todos los registros, validados o no.
-  - Se filtra por periodo, trabajador, parcela y estado, y se ordena pulsando en Fecha, Trabajador, Parcela, Faena o Estado.
+- **Revisar registros** (Administrador y Supervisor): una tabla editable **solo con los registros pendientes de validar**. Al validar uno, desaparece de la lista. Los ya validados (incluidos los importados) se consultan y editan desde *Diario*.
+  - Se filtra por periodo, trabajador y parcela (por defecto, todos los pendientes), y se ordena pulsando en Fecha, Trabajador, Parcela, Faena o Estado.
   - Cada fila se edita en la propia tabla y se guarda con **Guardar**. La fila se resalta en amarillo al cambiarla.
   - Se valida con **✓ Validar**, que también guarda los cambios pendientes de la fila, o en bloque con los seleccionados.
   - Los productos se editan con ✎.
@@ -101,11 +103,11 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 |---|---|
 | `schema.sql` | Crea toda la base de datos en Supabase. ⚠ Si ya existía, **borra todos los datos** de AgroGestión y empieza de cero (los usuarios de acceso se conservan) |
 | `index.html` | La aplicación (hay que pegar la clave de Supabase) |
-| `actualizacion_v7.sql` | Si ya tienes la v6 instalada: aplica todos los cambios hasta la v7 **sin borrar nada** |
+| `actualizacion_v7_1.sql` | Si ya tienes la v6 o la v7 instalada: aplica todos los cambios hasta la v7.1 **sin borrar nada** |
 | `importacion_diario.zip` | Scripts para cargar el diario antiguo (ejecutar después de la actualización) |
 
 Las migraciones de versiones anteriores ya no hacen falta: con `schema.sql` se instala la versión completa.
-La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v7.0**). Si no la ves actualizada, recarga con Ctrl + F5.
+La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v7.2**). Si no la ves actualizada, recarga con Ctrl + F5.
 
 ---
 
