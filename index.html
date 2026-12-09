@@ -706,10 +706,10 @@ dialog h2{margin:0 0 10px;font-size:18px}
 //  (Supabase → Project Settings → API Keys / Data API)
 // =====================================================================
 const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
-const SUPABASE_ANON_KEY = 'TU_ANON_KEY';
+const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.7 · 09/12/2026';
+const VERSION = '7.8 · 09/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -852,7 +852,8 @@ const DEF = {
     {k:'superficie_ha',l:'Superficie (ha)',t:'number',d:4},{k:'tipo',l:'Tipo',t:'select',ops:[['Parcela','Parcela'],['Centro de gasto','Centro de gasto (almacén, maquinaria…)']]},
     {k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'}]},
   cultivos:{titulo:'Cultivos', campos:[{k:'nombre',l:'Cultivo',req:1},{k:'variedad',l:'Variedad'},{k:'notas',l:'Notas',t:'textarea'}]},
-  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1},{k:'grupo',l:'Grupo (p. ej. COGIDA, PODA DE INVIERNO)'}]},
+  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1},{k:'grupo_id',l:'Grupo',t:'ref',ref:'grupos_faena',req:1}]},
+  grupos_faena:{titulo:'Grupos de faena', campos:[{k:'nombre',l:'Grupo de faena',req:1}]},
   trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['individual','Individual'],['manijero','Manijero (cuadrilla)']]},
     {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
@@ -875,7 +876,7 @@ const DEF = {
 };
 const TABLAS_BORRADO = [
   {tabla:'diario',titulo:'Diario'},{tabla:'parcelas',titulo:'Parcelas'},{tabla:'cultivos',titulo:'Cultivos'},
-  {tabla:'faenas',titulo:'Faenas'},{tabla:'trabajadores',titulo:'Trabajadores'},
+  {tabla:'faenas',titulo:'Faenas'},{tabla:'grupos_faena',titulo:'Grupos de faena'},{tabla:'trabajadores',titulo:'Trabajadores'},
   {tabla:'maquinas',titulo:'Maquinaria'},{tabla:'productos',titulo:'Productos'},{tabla:'campanas',titulo:'Campañas'},
   {tabla:'tipos_materia',titulo:'Tipos de materia activa'},{tabla:'plagas',titulo:'Plagas / motivos'},{tabla:'materias_activas',titulo:'Materias activas'},
   {tabla:'proveedores',titulo:'Proveedores'},{tabla:'albaranes',titulo:'Albaranes'},{tabla:'facturas',titulo:'Facturas'}];
