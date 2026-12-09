@@ -706,18 +706,21 @@ dialog h2{margin:0 0 10px;font-size:18px}
 //  (Supabase → Project Settings → API Keys / Data API)
 // =====================================================================
 const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
+const SUPABASE_ANON_KEY = 'TU_ANON_KEY';
 // =====================================================================
 
-const VERSION = '7.6 · 09/12/2026';
+const VERSION = '7.7 · 09/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eur = n => (Number(n)||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
-const num = (n,d=2) => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:d});
-const hh = n => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Números en formato español con punto de millar SIEMPRE (también 1.234, que es-ES no separa por defecto)
+const fmtNum = (n,min,max) => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:min,maximumFractionDigits:max})
+  .replace(/,/g,'#').replace(/\./g,',').replace(/#/g,'.');
+const eur = n => fmtNum(n,2,2)+'\u00a0€';
+const num = (n,d=2) => fmtNum(n,0,d);
+const hh = n => fmtNum(n,2,2);
 // número con 2 a d decimales (tarifas de hasta 6 decimales sin ceros de relleno)
-const numT = (n,d=4) => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:d||4});
+const numT = (n,d=4) => fmtNum(n,2,d||4);
 const fechaES = f => f ? f.split('-').reverse().join('/') : '';
 const hora = t => t ? t.slice(0,5) : '';
 const ymd = d => d.toLocaleDateString('sv-SE');
@@ -806,7 +809,7 @@ async function iniciar(){
   contadores();
 }
 
-document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>verVista(b.dataset.v));
+document.querySelectorAll('#menu button[data-v]').forEach(b=>b.onclick=()=>verVista(b.dataset.v));
 let vistaActual='faenas';
 function verVista(v){
   vistaActual=v;
@@ -1609,7 +1612,7 @@ async function informePago(){
     }
     const filas=[...m.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     const T={total:0,horas:0,dia:Array(7).fill(0)}; filas.forEach(f=>{T.total+=f.total;T.horas+=f.horas;f.dia.forEach((h,i)=>T.dia[i]+=h);});
-    const celdaH = (h,p,man) => h ? hh(h)+(man&&p?` <small>(${p})</small>`:'') : '';
+    const celdaH = (h,p,man) => h ? (man&&p?`${p} / `:'')+hh(h) : '';
     $('pgHoja').innerHTML = cabeceraHoja('Pago semanal de trabajadores',
         `<b>Día de pago: viernes ${fechaES(vie)}</b> · Semana del sábado ${fechaES(sab)} al viernes ${fechaES(vie)}`)
       + `${tablaIni('pago', INFORMES.pago.cols.map(c=>c[0]))}<tr><th>Trabajador</th><th class="n">Total €</th><th class="n">Horas</th>
@@ -1619,7 +1622,7 @@ async function informePago(){
         <tr class="total"><td>TOTAL</td><td class="n">${eur(T.total)}</td><td class="n">${hh(T.horas)}</td>${T.dia.map(h=>`<td class="n">${celdaH(h)}</td>`).join('')}</tr></table>`
       + (filas.length?'':'<p>No hay registros validados en esta semana.</p>')
       + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Solo incluye registros validados. El total incluye el plus diario de los manijeros.
-         En los manijeros, las horas son horas × personas de la cuadrilla, y entre paréntesis el nº de personas de cada día.</div>`;
+         En los manijeros, cada día aparece como «personas / horas» (horas × personas de la cuadrilla).</div>`;
     $('pgHoja').classList.remove('oculto');
     $('pgAviso').textContent = pend ? `⚠ Hay ${pend} registro(s) pendientes de validar en esta semana que NO se incluyen.` : '';
   }catch(e){ fallo(e); }
