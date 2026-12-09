@@ -1,8 +1,44 @@
-# AgroGestión A70: diario de faenas, compras y existencias (versión 7.2)
+# AgroGestión A70: diario de faenas, compras y existencias (versión 7.6)
 
 Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de datos en Supabase. Funciona en móvil, tablet y PC.
 
 ## Qué incluye
+
+### Novedades de la versión 7.6
+- **Descanso:** en cada registro, campo *Descanso (min)*, en minutos enteros, que se resta de las horas. En una **peonada**, el descanso alarga la hora de fin (las horas siguen siendo las de la peonada).
+- **Plus de manijero editable:** al dar de alta o editar un registro de un manijero, el plus del día sale con el valor de la tarifa y se puede **bajar** (nunca subir por encima de la tarifa; la base de datos lo impide). Se paga una vez al día; si se rebaja en cualquier registro de ese día, vale el rebajado. Solo lo cambian el Administrador y el Supervisor.
+- **Tarifas de trabajadores con hasta 6 decimales** (€/hora).
+- **Plagas / motivos:** nueva lista en *Maestros y tarifas → Plagas / motivos*. En cada producto aplicado se elige de la lista; con el botón **+** junto a la lista se añade una nueva sin salir del registro. Las plagas que ya estaban escritas se pasan solas a la lista.
+- **Pago semanal y Semanal por trabajador:** en los manijeros, las horas son **horas × personas** de la cuadrilla, y en cada día aparece entre paréntesis el nº de personas.
+- **Informes nuevos (papel):**
+  - **Mensual por trabajador** (folio vertical): mes y año y trabajador; una fila por día trabajado con día (dd/mm y día de la semana), hora de inicio (la primera), hora de fin (la última), descanso, total horas y sueldo del día, y el total del mes. Solo registros validados.
+  - **Diario de un día** (folio apaisado): todos los registros de ese día con trabajador, parcela y cultivo, faena, horario, descanso, horas, personas, horas × personas, salario (con el plus), maquinaria y su coste, productos con cantidad y plaga, coste de productos, total, observaciones y estado. Los pendientes salen en gris y no se suman.
+
+### Novedades de la versión 7.5: el Diario como hoja de cálculo
+- El **Diario** es una tabla con las columnas: Fecha, Parcela, Faena, Trabajador, Personas (solo en manijeros), H_inicio, H_fin (+1 si pasa de medianoche), Horas, Salario, Campaña (* = sin campaña definida), Observaciones, Maquinaria y Producto.
+- **Ordenar:** pulsando un título se ordena; pulsando otra vez se invierte (▲ ascendente, ▼ descendente). El orden se aplica a **todos** los registros filtrados, no solo a los cargados, y la app lo recuerda.
+- Carga **100 filas** cada vez ("Cargar 100 más"). Arriba, una fila de **totales** (registros, horas y salario) de todo lo filtrado.
+- **Columna de estado** a la izquierda: casilla para validar en bloque y 🟠 pendiente, ✓ validado, 📥 importado, 🗑 marcado para borrar. Al pulsar una fila se abre su formulario.
+- Nuevo filtro **Campaña**; por defecto, la del año actual. Ojo: una campaña que empezó en diciembre y es del año siguiente (por ejemplo naranjos 2027) no sale con el filtro en 2026; elige su año o "Todas".
+
+### Novedades de la versión 7.4: filtros progresivos
+- En **todas las pantallas con filtros**, cada lista (trabajador, parcela, cultivo, faena, producto, tipo de materia, proveedor…) muestra solo lo que aparece en los registros que cumplen **los demás filtros**: fechas, estado, campaña y el resto de listas.
+  - Ejemplo: en el Diario, con *Desde* 01/11/2026 solo salen los trabajadores y parcelas con registros desde esa fecha. Al elegir una parcela, en *Trabajador* solo quedan los que trabajaron en ella, y al revés.
+  - Si lo que tenías elegido se queda sin registros al cambiar otro filtro, vuelve a "Todos" y la app avisa.
+  - Se aplica en Diario, Revisar registros, Registros con filtros, Costes agrupados, Costes por campaña, Cuaderno de campo, Materias activas, Avisos de límites, Semanal por trabajador (solo quien trabajó esa semana), Albaranes, Facturas, Compras anuales e Inventario y ajustes.
+- El **Diario** tiene filtros de fechas, campaña, trabajador, parcela, **faena**, **producto** y estado.
+
+### Novedades de la versión 7.3
+- **Usuarios sin correo:** en Supabase se crean con un correo inventado terminado en **@a70.local** (por ejemplo `juan@a70.local`, con *Auto Confirm User*). En la app entran escribiendo solo **juan** y su contraseña. Quien tenga correo real sigue entrando con él. Si alguien olvida la contraseña, se cambia en Supabase (*Authentication → Users → el usuario*), porque a esos correos no llega nada.
+- **Pantalla de inicio:**
+  - El **Administrador** entra en **Resumen por cultivo**: totales y un gráfico de barras por cultivo con **sueldos, abonos, resto de productos y maquinaria**, más la tabla con las cifras.
+    - Por defecto muestra lo **en curso**: en cada parcela, su campaña abierta hoy; si no tiene campaña abierta, el año natural actual. Con el filtro se elige otra campaña (año). Solo cuentan los registros validados.
+    - Los **abonos** son los productos de tipo *Fertilizante (abono)* en *Maestros → Productos*; el resto de tipos (fitosanitarios, semillas, otros) van a "resto de productos". Lo que no tiene cultivo sale como **Sin cultivo**.
+  - El **Supervisor** entra en el **Diario**.
+- **Diseño:** sin la banda verde superior. El título, el usuario, la versión, la fecha de hoy y el botón *Salir* están encima del menú de la izquierda, y el menú es más compacto. En el móvil queda una barra blanca fina con ☰.
+
+### Versión 7.2
+- **Revisar registros** muestra solo los registros pendientes de validar.
 
 ### Novedades de la versión 7: importación del diario antiguo
 - **Registros importados:** los 24.951 registros del sistema anterior (2020–2026) se cargan como *importados*. Conservan sus horas, nº de personas, unidades, precio e **importe original**, y vienen ya validados. Cuentan en todos los informes.
@@ -15,7 +51,7 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 - **Tarifas:** se crea la tarifa €/h actual de cada trabajador (último €/jornal ÷ 6,5) para los partes nuevos. El plus de manijero hay que ponerlo a mano en Maestros → Trabajadores.
 
 **Cómo importar:**
-1. Ejecuta `actualizacion_v7_1.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
+1. Ejecuta `actualizacion_v7_6.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
 2. Descomprime `importacion_diario.zip` y ejecuta sus archivos SQL en orden, del 1 al 9 (ver `LEEME_importacion.txt`).
 3. El último archivo compara año a año con el Excel: todas las filas deben decir **OK**.
 
@@ -103,11 +139,11 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 |---|---|
 | `schema.sql` | Crea toda la base de datos en Supabase. ⚠ Si ya existía, **borra todos los datos** de AgroGestión y empieza de cero (los usuarios de acceso se conservan) |
 | `index.html` | La aplicación (hay que pegar la clave de Supabase) |
-| `actualizacion_v7_1.sql` | Si ya tienes la v6 o la v7 instalada: aplica todos los cambios hasta la v7.1 **sin borrar nada** |
+| `actualizacion_v7_6.sql` | Si ya tienes la v6 o la v7 instalada: aplica todos los cambios hasta la v7.6 **sin borrar nada**. Se puede ejecutar más de una vez |
 | `importacion_diario.zip` | Scripts para cargar el diario antiguo (ejecutar después de la actualización) |
 
 Las migraciones de versiones anteriores ya no hacen falta: con `schema.sql` se instala la versión completa.
-La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (ahora **v7.2**). Si no la ves actualizada, recarga con Ctrl + F5.
+La app muestra su versión debajo del botón *Entrar* y encima del menú (ahora **v7.6**). Si no la ves actualizada, recarga con Ctrl + F5.
 
 ---
 
@@ -116,7 +152,7 @@ La app muestra su versión debajo del botón *Entrar* y arriba a la derecha (aho
 1. Abre el **SQL Editor** (https://supabase.com/dashboard/project/uducvdpewerspqupukfh/sql/new), pega el contenido completo de `schema.sql` y pulsa **Run**.
    - Supabase avisará de que el script contiene operaciones destructivas: confírmalo. Es lo esperado, porque borra los datos anteriores.
    - Debe terminar con *Success*.
-2. **Usuarios:** los de *Authentication* se conservan. El más antiguo queda como **Administrador** y el resto como **Usuario**. Si no tienes ninguno, créalo en **Authentication → Users → Add user** (marcando *Auto Confirm User*); el primero será el Administrador.
+2. **Usuarios:** los de *Authentication* se conservan. Para un trabajador sin correo, usa `nombre@a70.local`. El más antiguo queda como **Administrador** y el resto como **Usuario**. Si no tienes ninguno, créalo en **Authentication → Users → Add user** (marcando *Auto Confirm User*); el primero será el Administrador.
 3. En **Storage** comprueba que aparece la carpeta **facturas** (privada). La crea el script.
 4. La opción **Allow new users to sign up** (Authentication → Sign In / Providers) debe seguir desactivada.
 
@@ -149,6 +185,6 @@ const SUPABASE_ANON_KEY = 'TU_ANON_KEY';   // ← pega aquí la clave
 
 - Las faenas pendientes aparecen con la etiqueta naranja *Pendiente de validar*. El menú muestra cuántas hay, y se pueden validar de una en una o en bloque.
 - **Borrar**: el Supervisor marca "Solicitar borrado" y el Administrador lo revisa en **Solicitudes de borrado**. Un dato en uso (por ejemplo, una parcela con faenas) no se puede borrar: márcalo como inactivo.
-- En el informe de pago, las horas de un manijero son sus horas de jornada. El total en € ya incluye a toda su cuadrilla y el plus diario.
+- En los informes semanales, las horas de un manijero son horas × personas de su cuadrilla (con el nº de personas de cada día entre paréntesis). El total en € ya incluye a toda su cuadrilla y el plus diario.
 - Un turno nocturno cuenta en el día en que empieza.
 - Plan gratuito de Supabase: el proyecto se pausa tras 7 días sin uso y no hay copias de seguridad automáticas. Conviene exportar los informes de vez en cuando.

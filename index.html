@@ -80,7 +80,7 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
 .linea{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}
 .linea{flex-wrap:wrap}
-.linea select{flex:3 1 150px}.linea input{flex:1 1 70px;min-width:70px}.linea input.plaga{flex:2 1 140px}
+.linea select{flex:3 1 150px}.linea input{flex:1 1 70px;min-width:70px}.linea select.plaga{flex:2 1 140px}.linea .masPlaga{flex:0 0 auto;padding:4px 9px}
 .linea .imp{font-size:13px;min-width:70px;text-align:right;padding-bottom:10px}
 tr.bajo td{background:#fde7e6}
 .tabla tr.clic{cursor:pointer}.tabla tr.clic:hover td{background:var(--claro)}
@@ -202,6 +202,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <div class="grupo staff">Informes en papel</div>
   <button data-v="pago" class="staff">💶 Pago semanal (todos)</button>
   <button data-v="semtrab" class="staff">👷 Semanal por trabajador</button>
+  <button data-v="mensual" class="staff">🗓️ Mensual por trabajador</button>
+  <button data-v="dia" class="staff">📅 Diario de un día</button>
   <button data-v="cuaderno" class="staff">📗 Cuaderno de campo</button>
   <div class="grupo staff">Informes en pantalla</div>
   <button data-v="detalle" class="staff">🔎 Registros con filtros</button>
@@ -489,6 +491,32 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </section>
 
   <!-- INFORME SEMANAL POR TRABAJADOR -->
+  <section id="v-mensual" class="vista oculto">
+    <div class="no-print">
+      <h2 class="tit">Informe mensual por trabajador</h2>
+      <div class="card fila">
+        <label>Mes<input type="month" id="msMes"></label>
+        <label>Trabajador<select id="msTrab"></select></label>
+        <button class="btn" onclick="informeMensual()">Generar</button>
+        <button class="btn sec" onclick="imprimir('mensual','portrait')">🖨️ Imprimir</button>
+      </div>
+      <div id="msAviso" class="aviso"></div>
+    </div>
+    <div id="msHoja" class="hoja oculto"></div>
+  </section>
+
+  <section id="v-dia" class="vista oculto">
+    <div class="no-print">
+      <h2 class="tit">Diario de un día</h2>
+      <div class="card fila">
+        <label style="max-width:220px">Día<input type="date" id="diFecha"></label>
+        <button class="btn" onclick="informeDia()">Generar</button>
+        <button class="btn sec" onclick="imprimir('dia','landscape')">🖨️ Imprimir</button>
+      </div>
+    </div>
+    <div id="diHoja" class="hoja apaisado oculto"></div>
+  </section>
+
   <section id="v-semtrab" class="vista oculto">
     <div class="no-print">
       <h2 class="tit">Informe semanal por trabajador</h2>
@@ -579,6 +607,11 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label>Hora inicio<input type="time" id="dfIni" required></label>
       <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="dfPeonada"><span id="lbPeonada">Peonada</span></label>
       <label>Hora fin<input type="time" id="dfFin"></label>
+      <label style="flex:0 1 120px">Descanso (min)<input type="number" min="0" max="600" step="1" inputmode="numeric" id="dfDesc" value="0"></label>
+    </div>
+    <div class="fila oculto" id="filaPlus">
+      <label style="max-width:300px"><span id="lbPlus">Plus manijero €/día</span><input type="number" min="0" step="0.01" inputmode="decimal" id="dfPlus"></label>
+      <div class="meta" style="align-self:center">Se paga una vez al día. Puedes bajarlo, nunca subirlo por encima de la tarifa.</div>
     </div>
     <div id="dfHoras" class="horas-calc"></div>
     <div id="dfCampana" class="meta" style="margin-top:-4px"></div>
@@ -676,13 +709,15 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '7.5 · 08/12/2026';
+const VERSION = '7.6 · 09/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur = n => (Number(n)||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
 const num = (n,d=2) => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:d});
 const hh = n => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+// número con 2 a d decimales (tarifas de hasta 6 decimales sin ceros de relleno)
+const numT = (n,d=4) => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:d||4});
 const fechaES = f => f ? f.split('-').reverse().join('/') : '';
 const hora = t => t ? t.slice(0,5) : '';
 const ymd = d => d.toLocaleDateString('sv-SE');
@@ -818,7 +853,7 @@ const DEF = {
   trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['individual','Individual'],['manijero','Manijero (cuadrilla)']]},
     {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
-    tarifa:{tabla:'tarifas_trabajador', fk:'trabajador_id', valores:[{k:'euros_hora',l:'€/hora'},{k:'plus_dia',l:'Plus manijero €/día',solo:'manijero'}]}},
+    tarifa:{tabla:'tarifas_trabajador', fk:'trabajador_id', valores:[{k:'euros_hora',l:'€/hora',d:6},{k:'plus_dia',l:'Plus manijero €/día',solo:'manijero'}]}},
   maquinas:{titulo:'Maquinaria', campos:[{k:'nombre',l:'Nombre',req:1},{k:'tipo',l:'Tipo'},{k:'matricula',l:'Matrícula'},{k:'notas',l:'Notas',t:'textarea'}],
     tarifa:{tabla:'tarifas_maquina', fk:'maquina_id', valores:[{k:'euros_hora',l:'€/hora'}]}},
   productos:{titulo:'Productos', campos:[{k:'nombre',l:'Nombre comercial',req:1},
@@ -830,6 +865,7 @@ const DEF = {
     {k:'max_campana_ha',l:'Límite: máximo por campaña (ud/ha)',t:'number',d:3},{k:'notas',l:'Notas',t:'textarea'}],
     tarifa:{tabla:'precios_producto', fk:'producto_id', titulo:'Precio manual (solo se usa si el producto no tiene compras ni inventario)', valores:[{k:'euros_unidad',l:'€/unidad'}]}},
   tipos_materia:{titulo:'Tipos de materia activa', campos:[{k:'nombre',l:'Nombre',req:1}]},
+  plagas:{titulo:'Plagas / motivos', campos:[{k:'nombre',l:'Plaga / motivo',req:1}]},
   materias_activas:{titulo:'Materias activas', campos:[{k:'nombre',l:'Materia activa',req:1},{k:'tipo_materia_id',l:'Tipo',t:'ref',ref:'tipos_materia'},
     {k:'limite_kg_ha',l:'Límite kg/ha por parcela (vacío = sin límite)',t:'number',d:3},{k:'limite_anios',l:'…acumulado en (años)',t:'number',d:0,def:1},{k:'notas',l:'Notas',t:'textarea'}]},
   proveedores:{titulo:'Proveedores', campos:[{k:'nombre',l:'Nombre',req:1},{k:'cif',l:'CIF / NIF'},{k:'telefono',l:'Teléfono'},{k:'email',l:'Email'},{k:'direccion',l:'Dirección'},{k:'notas',l:'Notas',t:'textarea'}]},
@@ -838,7 +874,7 @@ const TABLAS_BORRADO = [
   {tabla:'diario',titulo:'Diario'},{tabla:'parcelas',titulo:'Parcelas'},{tabla:'cultivos',titulo:'Cultivos'},
   {tabla:'faenas',titulo:'Faenas'},{tabla:'trabajadores',titulo:'Trabajadores'},
   {tabla:'maquinas',titulo:'Maquinaria'},{tabla:'productos',titulo:'Productos'},{tabla:'campanas',titulo:'Campañas'},
-  {tabla:'tipos_materia',titulo:'Tipos de materia activa'},{tabla:'materias_activas',titulo:'Materias activas'},
+  {tabla:'tipos_materia',titulo:'Tipos de materia activa'},{tabla:'plagas',titulo:'Plagas / motivos'},{tabla:'materias_activas',titulo:'Materias activas'},
   {tabla:'proveedores',titulo:'Proveedores'},{tabla:'albaranes',titulo:'Albaranes'},{tabla:'facturas',titulo:'Facturas'}];
 // Columnas de cada informe (para configurar su ancho en Maestros → Anchos de informes)
 const INFORMES = {
@@ -853,6 +889,12 @@ const INFORMES = {
   cuaderno:{titulo:'Costes · productos aplicados (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['parcela','Parcela'],['cultivo','Cultivo'],
     ['faena','Faena'],['producto','Producto'],['tipo_producto','Tipo'],['registro','Nº registro'],['cantidad','Cantidad'],['unidad','Ud.'],['coste','Coste']]},
 };
+INFORMES.mensual = {titulo:'Mensual por trabajador (folio vertical)', papel:190, cols:[['dia','Día'],['hini','H. inicio'],['hfin','H. fin'],
+  ['descanso','Descanso'],['horas','Total horas'],['sueldo','Sueldo día']]};
+INFORMES.dia = {titulo:'Diario de un día (folio apaisado)', papel:277, cols:[['trabajador','Trabajador'],['parcela','Parcela / cultivo'],['faena','Faena'],
+  ['hini','H. inicio'],['hfin','H. fin'],['descanso','Desc.'],['horas','Horas'],['personas','Pers.'],['horas_persona','Horas × pers.'],['salario','Salario'],
+  ['maquina','Maquinaria'],['coste_maquina','Maq. €'],['productos','Productos (plaga / motivo)'],['coste_productos','Prod. €'],['total','Total €'],
+  ['observaciones','Observaciones'],['estado','Estado']]};
 INFORMES.detalle = {titulo:'Registros con filtros (folio apaisado)', papel:277, cols:[['fecha','Fecha'],['trabajador','Trabajador'],['personas','Nº pers.'],
   ['parcela','Parcela'],['cultivo','Cultivo'],['faena','Faena'],['campana','Campaña'],['hini','Inicio'],['hfin','Fin'],['horas','Horas'],
   ['horas_persona','Horas-persona'],['maquina','Maquinaria'],['productos','Productos'],['cantidades','Cantidad'],['salario','Salario'],
@@ -943,7 +985,7 @@ function pintarMaestro(){
     let tv='';
     if(d.tarifa){
       const t=vigente(M[d.tarifa.tabla], d.tarifa.fk, r.id, hoy());
-      tv = t ? d.tarifa.valores.filter(v=>!v.solo||v.solo===r.tipo).map(v=>t[v.k]!=null?`${num(t[v.k],4)} ${v.l}`:'').filter(Boolean).join('<br>')
+      tv = t ? d.tarifa.valores.filter(v=>!v.solo||v.solo===r.tipo).map(v=>t[v.k]!=null?`${numT(t[v.k],v.d)} ${v.l}`:'').filter(Boolean).join('<br>')
              : '<span class="aviso">sin tarifa</span>';
     }
     h += `<tr class="${r.activo?'':'inactivo'}">${cols.map(c=>`<td${c.t==='number'?' class="n"':''}>${val(c,r)}</td>`).join('')}
@@ -1111,10 +1153,10 @@ function pintarTarifas(){
   const act=lista[0]||{};
   $('dmTarifas').innerHTML = `<h3 style="font-size:15px;color:var(--verde)">${tf.titulo||'Histórico de tarifas'}</h3>
     <table><tr><th>Desde</th>${vals.map(v=>`<th class="n">${v.l}</th>`).join('')}<th></th></tr>
-    ${lista.map(t=>`<tr><td>${fechaES(t.desde)}</td>${vals.map(v=>`<td class="n">${t[v.k]!=null?num(t[v.k],4)+' €':'—'}</td>`).join('')}
+    ${lista.map(t=>`<tr><td>${fechaES(t.desde)}</td>${vals.map(v=>`<td class="n">${t[v.k]!=null?numT(t[v.k],v.d)+' €':'—'}</td>`).join('')}
       <td>${esAdmin?`<button class="x" title="Borrar" onclick="borrarTarifa(${t.id})">×</button>`:''}</td></tr>`).join('') || `<tr><td colspan="${vals.length+2}">Sin tarifas</td></tr>`}</table>
     <div class="fila" style="margin-top:8px"><label>Vigente desde<input type="date" id="tfDesde" value="${hoy()}"></label>
-    ${vals.map(v=>`<label>${v.l}<input type="number" step="0.0001" min="0" inputmode="decimal" id="tf_${v.k}" value="${act[v.k]??''}"></label>`).join('')}
+    ${vals.map(v=>`<label>${v.l}${v.d===6?' <small>(hasta 6 decimales)</small>':''}<input type="number" step="${v.d===6?'0.000001':'0.0001'}" min="0" inputmode="decimal" id="tf_${v.k}" value="${act[v.k]!=null?Number(act[v.k]):''}"></label>`).join('')}
     <button type="button" class="btn sec" onclick="addTarifa()">Añadir</button></div>
     <p class="aviso">Los registros con fecha igual o posterior se recalculan; los anteriores conservan su coste.</p>`;
 }
@@ -1273,20 +1315,38 @@ function addProducto(fila={}){
   div.innerHTML = `<select><option value="">— producto —</option>${ops}</select>
     <input type="number" step="0.001" min="0" inputmode="decimal" placeholder="cantidad" value="${fila.cantidad??''}">
     <span class="u">${esc(u(fila.producto_id))}</span>
-    <input class="plaga" placeholder="plaga / motivo" value="${esc(fila.plaga_motivo)}">
+    <select class="plaga" title="Plaga / motivo">${opcionesPlaga(fila.plaga_id)}</select>
+    ${esStaff?'<button type="button" class="btn sec mini masPlaga" title="Añadir una plaga / motivo a la lista">+</button>':''}
     <button type="button" class="x" title="Quitar">×</button>`;
   div.querySelector('select').onchange = e=>{ div.querySelector('.u').textContent=u(e.target.value); recalcular(); };
   div.querySelector('input').oninput = recalcular;
   div.querySelector('.x').onclick = ()=>{ div.remove(); recalcular(); };
+  div.querySelector('.masPlaga')?.addEventListener('click', ()=>nuevaPlaga(div.querySelector('select.plaga')));
   $('lnProd').appendChild(div);
+}
+function opcionesPlaga(sel){
+  return '<option value="">— plaga / motivo —</option>' + (M.plagas||[]).filter(r=>r.activo || r.id===sel)
+    .map(r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${esc(r.nombre)}</option>`).join('');
+}
+async function nuevaPlaga(selEl){
+  const nombre=(prompt('Nueva plaga / motivo:')||'').trim(); if(!nombre) return;
+  const ya=(M.plagas||[]).find(r=>r.nombre.toLowerCase()===nombre.toLowerCase());
+  if(!ya){
+    const {data,error}=await sb.from('plagas').insert({nombre}).select().single(); if(error) return fallo(error);
+    M.plagas=[...(M.plagas||[]), data].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  }
+  const id=(ya||M.plagas.find(r=>r.nombre===nombre)).id;
+  document.querySelectorAll('#lnProd select.plaga').forEach(x=>{ const v=x.value; x.innerHTML=opcionesPlaga(Number(v)||null); x.value=v; });
+  selEl.value=id; toast('Plaga / motivo añadido a la lista');
 }
 function leerProductos(){
   const out=[];
   for(const d of $('lnProd').children){
     const id=d.querySelector('select').value, v=d.querySelector('input').value;
+    const pl=d.querySelector('select.plaga').value;
     if(!id && !v) continue;
     if(!id || !(Number(v)>0)) throw new Error('Revisa los productos: falta elegir o la cantidad no es válida');
-    out.push({producto_id:Number(id), cantidad:Number(v), plaga_motivo:d.querySelector('.plaga').value.trim()});
+    out.push({producto_id:Number(id), cantidad:Number(v), plaga_id:pl?Number(pl):null});
   }
   return out;
 }
@@ -1301,19 +1361,31 @@ function recalcular(){
   $('lbPeonada').textContent = `Peonada (${hh(ph)} h)`;
   const peon=$('dfPeonada').checked;
   $('dfFin').disabled = peon || $('dfIni').disabled;
-  if(peon && $('dfIni').value) $('dfFin').value = minAHora(aMin($('dfIni').value)+Math.round(ph*60));
-  const dur = duracion($('dfIni').value, $('dfFin').value);
+  const desc = Math.max(0, parseInt($('dfDesc').value,10)||0);
+  if(peon && $('dfIni').value) $('dfFin').value = minAHora(aMin($('dfIni').value)+Math.round(ph*60)+desc);
+  const bruto = duracion($('dfIni').value, $('dfFin').value);
+  const dur = bruto==null ? null : bruto - desc;
   let txt='';
-  if(dur!=null){
+  if(bruto!=null){
     const h=dur/60, sig=aMin($('dfFin').value)<=aMin($('dfIni').value);
-    txt = dur===0 ? '⚠ La hora de fin no puede ser igual a la de inicio'
-        : `Horas trabajadas: ${hh(h)} h${sig?' (termina al día siguiente)':''}`
+    txt = bruto===0 ? '⚠ La hora de fin no puede ser igual a la de inicio'
+        : dur<=0 ? '⚠ El descanso no puede ser igual o mayor que la jornada'
+        : `Horas trabajadas: ${hh(h)} h${desc?` (descontados ${desc} min de descanso)`:''}${sig?' (termina al día siguiente)':''}`
           + (manijero?` · ${$('dfPersonas').value||1} personas = ${hh(h*($('dfPersonas').value||1))} h-persona`:'');
+  }
+  // plus de manijero (editable a la baja por admin y supervisor)
+  const ttP = t ? vigente(M.tarifas_trabajador||[],'trabajador_id',t.id,fecha) : null;
+  const plusTarifa = ttP?.plus_dia!=null ? Number(ttP.plus_dia) : null;
+  $('filaPlus').classList.toggle('oculto', !(manijero && esStaff));
+  if(manijero && esStaff){
+    $('lbPlus').textContent = `Plus manijero €/día (tarifa: ${plusTarifa!=null?eur(plusTarifa):'sin plus'})`;
+    $('dfPlus').max = plusTarifa ?? 0;
+    if($('dfPlus').value==='' && plusTarifa!=null && !$('dfPlus').dataset.tocado) $('dfPlus').value = plusTarifa;
   }
   $('dfHoras').textContent=txt;
   const cp=campanaDe($('dfParcela').value, fecha);
   $('dfCampana').textContent = cp ? '🌾 Campaña '+cp.texto : '';
-  if(!esStaff || !t || dur==null) { if(esStaff) $('dfCostes').textContent=''; return; }
+  if(!esStaff || !t || dur==null || dur<=0) { if(esStaff) $('dfCostes').textContent=''; return; }
   const h=dur/60, pers=manijero?Number($('dfPersonas').value||1):1;
   const tt=vigente(M.tarifas_trabajador,'trabajador_id',t.id,fecha);
   let total=0, faltan=[];
@@ -1328,7 +1400,8 @@ function recalcular(){
     const yaContado=(lineasOrig||[]).filter(l=>l.producto_id==id).reduce((s2,l)=>s2+Number(l.cantidad),0);
     if(ex && q>Number(ex.stock)+yaContado) avisos.push(`${nombreDe('productos',id)}: hay ${num(ex.stock,3)} ${ex.unidad}`); }
   $('dfCostes').innerHTML = `Coste estimado: <b>${eur(total)}</b>`
-    + (manijero&&tt?.plus_dia?` + plus manijero ${eur(tt.plus_dia)} (una vez por día)`:'')
+    + (manijero&&$('dfPlus').value!==''&&Number($('dfPlus').value)>0?` + plus manijero ${eur(Number($('dfPlus').value))} (una vez por día)`:'')
+    + (manijero&&plusTarifa!=null&&Number($('dfPlus').value)>plusTarifa?' · ⚠ el plus no puede superar la tarifa':'')
     + (faltan.length?` · ⚠ sin tarifa: ${[...new Set(faltan)].join(', ')}`:'')
     + (avisos.length?`<br>⚠ Existencias insuficientes: ${esc(avisos.join(' · '))}`:'');
 }
@@ -1341,7 +1414,8 @@ function cultivoDeCampana(){
   if(cp?.definida && !$('dfCultivo').disabled){ asegurarOpcion('dfCultivo','cultivos',cp.cultivo_id); $('dfCultivo').value=cp.cultivo_id; }
 }
 ['dfFecha','dfParcela'].forEach(id=>$(id).addEventListener('change', ()=>{ cultivoDeCampana(); recalcular(); }));
-['dfFecha','dfTrab','dfPersonas','dfIni','dfFin','dfPeonada','dfMaq','dfParcela'].forEach(id=>{
+$('dfPlus').addEventListener('input', ()=>{ $('dfPlus').dataset.tocado='1'; });
+['dfFecha','dfTrab','dfPersonas','dfIni','dfFin','dfDesc','dfPeonada','dfMaq','dfParcela','dfPlus'].forEach(id=>{
   $(id).addEventListener('input',recalcular); $(id).addEventListener('change',recalcular);
 });
 
@@ -1372,11 +1446,14 @@ async function abrirFaena(id){
   $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
+  $('dfDesc').value=f.descanso_min??0;
+  $('dfPlus').value = f.plus_manual ?? (id && f.plus_dia!=null ? f.plus_dia : ''); delete $('dfPlus').dataset.tocado;
+  if(f.plus_manual!=null) $('dfPlus').dataset.tocado='1';
   const editable = f.importado ? esStaff : (esStaff || !id || !f.validada);
   document.querySelectorAll('#dFaena input, #dFaena select, #dFaena textarea').forEach(e=>e.disabled=!editable);
   $('dfTrab').disabled = !editable || !esStaff;
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
-  if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada'].forEach(i=>$(i).disabled=true);
+  if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada','dfDesc'].forEach(i=>$(i).disabled=true);
   $('dfGuardar').classList.toggle('oculto',!editable);
   $('dfBorrar').classList.toggle('oculto', !(id && esAdmin));
   $('dfMarcar').classList.toggle('oculto', !(id && editable && esStaff && !esAdmin));
@@ -1439,11 +1516,22 @@ async function guardarFaena(){
     if(!$('dfIni').value) throw new Error('Indica la hora de inicio');
     if(!$('dfPeonada').checked && !$('dfFin').value) throw new Error('Indica la hora de fin o marca peonada');
     if(duracion($('dfIni').value,$('dfFin').value)===0) throw new Error('La hora de fin no puede ser igual a la de inicio');
+    const desc = $('dfDesc').value==='' ? 0 : Number($('dfDesc').value);
+    if(!Number.isInteger(desc) || desc<0) throw new Error('El descanso son minutos enteros (0 o más)');
+    if(!$('dfPeonada').checked && desc >= duracion($('dfIni').value,$('dfFin').value)) throw new Error('El descanso no puede ser igual o mayor que la jornada');
+    let plusManual='';
+    if(t.tipo==='manijero' && esStaff && $('dfPlus').value!==''){
+      const pv=Number($('dfPlus').value), ptar=vigente(M.tarifas_trabajador||[],'trabajador_id',t.id,$('dfFecha').value)?.plus_dia;
+      if(!(pv>=0)) throw new Error('El plus no es válido');
+      if(ptar==null || pv>Number(ptar)) throw new Error(`El plus no puede ser mayor que el de la tarifa (${ptar!=null?eur(ptar):'sin plus'})`);
+      if(pv!==Number(ptar)) plusManual=pv;
+    }
     const pers = t.tipo==='manijero' ? parseInt($('dfPersonas').value,10) : 1;
     if(!(pers>=1)) throw new Error('Indica el número de personas de la cuadrilla');
     p={ id:faenaEdit?.id ?? null, fecha:$('dfFecha').value, trabajador_id:t.id, personas:pers,
         parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, faena_id:$('dfTipo').value,
         hora_inicio:$('dfIni').value, hora_fin:$('dfPeonada').checked?'':$('dfFin').value, peonada:$('dfPeonada').checked,
+        descanso_min:desc, plus_manual:plusManual,
         maquina_id: t.tipo==='manijero' ? '' : $('dfMaq').value,
         superficie_ha:$('dfSup').value, observaciones:$('dfObs').value, productos:leerProductos() };
   }catch(e){ return toast(e.message, true); }
@@ -1463,8 +1551,8 @@ async function guardarFaena(){
 }
 // Resumen de los partes metidos en esta sesión (el trabajador no puede consultar partes guardados)
 function resumenParte(p){
-  const fin = p.peonada ? minAHora(aMin(p.hora_inicio)+Math.round(peonadaHoras(p.fecha)*60)) : p.hora_fin;
-  const h = duracion(p.hora_inicio, fin)/60;
+  const fin = p.peonada ? minAHora(aMin(p.hora_inicio)+Math.round(peonadaHoras(p.fecha)*60)+(p.descanso_min||0)) : p.hora_fin;
+  const h = (duracion(p.hora_inicio, fin)-(p.descanso_min||0))/60;
   const prods = p.productos.map(x=>`${nombreDe('productos',x.producto_id)} ${num(x.cantidad,3)} ${(M.productos.find(z=>z.id==x.producto_id)||{}).unidad||''}`).join(', ');
   $('parteHechos').insertAdjacentHTML('afterbegin', `<div class="card parte-ok">✅ <b>Parte guardado</b> · ${fechaES(p.fecha)} · ${esc(nombreDe('parcelas',p.parcela_id))} · ${esc(nombreDe('faenas',p.faena_id))}
     <div class="meta">${p.hora_inicio}–${fin} · ${hh(h)} h${p.peonada?' (peonada)':''}${p.personas>1?` · ${p.personas} personas`:''}${p.maquina_id?' · 🚜 '+esc(nombreDe('maquinas',p.maquina_id)):''}${prods?' · 🧪 '+esc(prods):''}</div></div>`);
@@ -1493,11 +1581,13 @@ function rellenarViernes(){
   const ops=[];
   for(let i=0;i<110;i++){ ops.push(`<option value="${ymd(d)}">viernes ${d.toLocaleDateString('es-ES')}</option>`); d.setDate(d.getDate()-7); }
   $('pgViernes').innerHTML=ops.join(''); $('stViernes').innerHTML=ops.join('');
+  if(!$('msMes').value) $('msMes').value=hoy().slice(0,7);
+  if(!$('diFecha').value) $('diFecha').value=hoy();
 }
 const cabeceraHoja = (titulo, linea) => `<h3>${titulo}</h3><div class="periodo">${linea}</div>`;
 function imprimir(vista, orientacion){
   const hoja = $({pago:'pgHoja', semtrab:'stHoja', informes:'resInforme', detalle:'dtRes', campanas:'cpRes',
-                   existencias:'exRes', compras:'cmRes', materias:'maRes', cuaderno:'ccHoja', avisos:'avRes'}[vista]);
+                   existencias:'exRes', compras:'cmRes', materias:'maRes', cuaderno:'ccHoja', avisos:'avRes', mensual:'msHoja', dia:'diHoja'}[vista]);
   if(hoja.classList.contains('oculto') || !hoja.innerHTML.trim()) return toast('Genera antes el informe', true);
   $('estiloPagina').textContent = `@page{size:A4 ${orientacion};margin:10mm}`;
   document.querySelectorAll('.vista').forEach(v=>v.classList.toggle('imprimible', v.id==='v-'+vista));
@@ -1507,27 +1597,29 @@ function imprimir(vista, orientacion){
 async function informePago(){
   const vie=$('pgViernes').value, sab=sumarDias(vie,-6);
   try{
-    const rows = await todo(()=>sb.from('v_diario').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,salario,validada')
+    const rows = await todo(()=>sb.from('v_diario').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,personas,salario,validada')
                                   .gte('fecha',sab).lte('fecha',vie).order('trabajador'));
     const ok=rows.filter(r=>r.validada), pend=rows.length-ok.length;
     const dias=[...Array(7)].map((_,i)=>sumarDias(sab,i));
     const m=new Map();
     for(const r of ok){
-      const a=m.get(r.trabajador_id)||{nombre:r.trabajador, manijero:r.tipo_trabajador==='manijero', total:0, horas:0, dia:Array(7).fill(0)};
-      a.total+=Number(r.salario); a.horas+=Number(r.horas); a.dia[dias.indexOf(r.fecha)]+=Number(r.horas); m.set(r.trabajador_id,a);
+      const a=m.get(r.trabajador_id)||{nombre:r.trabajador, manijero:r.tipo_trabajador==='manijero', total:0, horas:0, dia:Array(7).fill(0), pers:Array(7).fill(0)};
+      const hp=Number(r.horas)*Number(r.personas||1), i=dias.indexOf(r.fecha);
+      a.total+=Number(r.salario); a.horas+=hp; a.dia[i]+=hp; a.pers[i]=Math.max(a.pers[i], Number(r.personas||1)); m.set(r.trabajador_id,a);
     }
     const filas=[...m.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     const T={total:0,horas:0,dia:Array(7).fill(0)}; filas.forEach(f=>{T.total+=f.total;T.horas+=f.horas;f.dia.forEach((h,i)=>T.dia[i]+=h);});
-    const celdaH = h => h ? hh(h) : '';
+    const celdaH = (h,p,man) => h ? hh(h)+(man&&p?` <small>(${p})</small>`:'') : '';
     $('pgHoja').innerHTML = cabeceraHoja('Pago semanal de trabajadores',
         `<b>Día de pago: viernes ${fechaES(vie)}</b> · Semana del sábado ${fechaES(sab)} al viernes ${fechaES(vie)}`)
       + `${tablaIni('pago', INFORMES.pago.cols.map(c=>c[0]))}<tr><th>Trabajador</th><th class="n">Total €</th><th class="n">Horas</th>
           ${dias.map(d=>`<th class="c">${DIAS[aFecha(d).getDay()]}<br>${fechaES(d).slice(0,5)}</th>`).join('')}</tr>
         ${filas.map(f=>`<tr><td>${esc(f.nombre)}${f.manijero?' <small>(manijero)</small>':''}</td><td class="n">${eur(f.total)}</td><td class="n">${hh(f.horas)}</td>
-          ${f.dia.map(h=>`<td class="n">${celdaH(h)}</td>`).join('')}</tr>`).join('')}
+          ${f.dia.map((h,i)=>`<td class="n">${celdaH(h,f.pers[i],f.manijero)}</td>`).join('')}</tr>`).join('')}
         <tr class="total"><td>TOTAL</td><td class="n">${eur(T.total)}</td><td class="n">${hh(T.horas)}</td>${T.dia.map(h=>`<td class="n">${celdaH(h)}</td>`).join('')}</tr></table>`
       + (filas.length?'':'<p>No hay registros validados en esta semana.</p>')
-      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Solo incluye registros validados. El total incluye el plus diario de los manijeros.</div>`;
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Solo incluye registros validados. El total incluye el plus diario de los manijeros.
+         En los manijeros, las horas son horas × personas de la cuadrilla, y entre paréntesis el nº de personas de cada día.</div>`;
     $('pgHoja').classList.remove('oculto');
     $('pgAviso').textContent = pend ? `⚠ Hay ${pend} registro(s) pendientes de validar en esta semana que NO se incluyen.` : '';
   }catch(e){ fallo(e); }
@@ -1541,23 +1633,24 @@ async function informeTrabajador(){
                                   .gte('fecha',sab).lte('fecha',vie).order('fecha').order('hora_inicio').order('id'));
     const t=M.trabajadores.find(x=>x.id==tid);
     const ok=rows.filter(r=>r.validada);
-    const sh=ok.reduce((s,r)=>s+Number(r.horas),0), ss=ok.reduce((s,r)=>s+Number(r.salario),0);
-    const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+Number(r.horas),0);
+    const hp = r => Number(r.horas)*Number(r.personas||1);
+    const sh=ok.reduce((s,r)=>s+hp(r),0), ss=ok.reduce((s,r)=>s+Number(r.salario),0);
+    const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+hp(r),0);
     const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td>${esc(r.creado_por_nombre)}</td>
           <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
           <td class="n">${r.personas}</td><td class="c">${r.hora_inicio?hora(r.hora_inicio):'—'}</td><td class="c">${r.hora_inicio?hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''):'—'}</td>
-          <td class="n">${hh(r.horas)}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
+          <td class="n">${hh(hp(r))}${r.personas>1?`<br><small>${hh(r.horas)} h × ${r.personas}</small>`:''}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
           <td class="n">${eur(r.salario)}</td>
-          <td>${r.peonada?'Peonada. ':''}${Number(r.plus_aplicado)>0?`Incluye plus manijero ${eur(r.plus_aplicado)}. `:''}${esc(r.observaciones)}</td></tr>`;
+          <td>${r.peonada?'Peonada. ':''}${r.descanso_min?`Descanso ${r.descanso_min} min. `:''}${Number(r.plus_aplicado)>0?`Incluye plus manijero ${eur(r.plus_aplicado)}. `:''}${esc(r.observaciones)}</td></tr>`;
     const dias=new Map(); rows.forEach(r=>{ if(!dias.has(r.fecha)) dias.set(r.fecha,[]); dias.get(r.fecha).push(r); });
     let cuerpoDias='';
     for(const [f,rs] of dias){
-      const v=rs.filter(r=>r.validada), dh=v.reduce((s,r)=>s+Number(r.horas),0), ds=v.reduce((s,r)=>s+Number(r.salario),0);
-      const dp=rs.filter(r=>!r.validada).reduce((s,r)=>s+Number(r.horas),0);
+      const v=rs.filter(r=>r.validada), dh=v.reduce((s,r)=>s+hp(r),0), ds=v.reduce((s,r)=>s+Number(r.salario),0);
+      const dp=rs.filter(r=>!r.validada).reduce((s,r)=>s+hp(r),0), dpers=Math.max(...rs.map(r=>Number(r.personas||1)));
       const nd=`${DIAS[aFecha(f).getDay()]} ${fechaES(f)}`;
       cuerpoDias += `<tr class="dia"><td colspan="13">${nd.charAt(0).toUpperCase()+nd.slice(1)} · ${rs.length} faena${rs.length>1?'s':''}</td></tr>`
         + rs.map(fila).join('')
-        + `<tr class="subtotal"><td colspan="7">Subtotal ${nd}</td><td class="n">${hh(dh)}</td><td colspan="3"></td><td class="n">${eur(ds)}</td><td>${dp?`+ ${hh(dp)} h pendientes de validar`:''}</td></tr>`;
+        + `<tr class="subtotal"><td colspan="7">Subtotal ${nd}${t?.tipo==='manijero'?` · ${dpers} persona${dpers>1?'s':''}`:''}</td><td class="n">${hh(dh)}</td><td colspan="3"></td><td class="n">${eur(ds)}</td><td>${dp?`+ ${hh(dp)} h pendientes de validar`:''}</td></tr>`;
     }
     $('stHoja').innerHTML = cabeceraHoja(`${esc(t?.nombre)}${t?.tipo==='manijero'?' <small>(manijero)</small>':''}`,
         `Periodo: del sábado ${fechaES(sab)} al viernes ${fechaES(vie)} · Día de pago: viernes ${fechaES(vie)}`)
@@ -1568,8 +1661,83 @@ async function informeTrabajador(){
         <tr class="total"><td colspan="7">TOTAL (registros validados)</td><td class="n">${hh(sh)}</td><td colspan="3"></td><td class="n">${eur(ss)}</td><td></td></tr></table>`
       + (rows.length?'':'<p>No hay registros de este trabajador en la semana.</p>')
       + (ph?`<div class="firma">⚠ Registros pendientes de validar (en gris, no sumados): ${hh(ph)} h.</div>`:'')
-      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}.</div>`;
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}.${t?.tipo==='manijero'?' Horas = horas × personas de la cuadrilla.':''}</div>`;
     $('stHoja').classList.remove('oculto');
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- INFORME MENSUAL POR TRABAJADOR
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function rangoMes(){ const m=$('msMes').value; if(!m) return [null,null];
+  const [y,mm]=m.split('-').map(Number); return [`${m}-01`, ymd(new Date(y,mm,0,12))]; }
+const finMin = r => r.hora_inicio ? aMin(hora(r.hora_inicio)) + (duracion(hora(r.hora_inicio),hora(r.hora_fin))||0) : null; // fin en minutos desde el inicio del día
+async function informeMensual(){
+  const tid=$('msTrab').value, [d1,d2]=rangoMes();
+  if(!d1) return toast('Elige el mes', true);
+  if(!tid) return toast('Elige un trabajador', true);
+  try{
+    const rows = await todo(()=>sb.from('v_diario').select('fecha,hora_inicio,hora_fin,descanso_min,horas,personas,salario,validada,importado')
+      .eq('trabajador_id',tid).gte('fecha',d1).lte('fecha',d2).order('fecha').order('hora_inicio').order('id'));
+    const ok=rows.filter(r=>r.validada), pend=rows.length-ok.length, t=M.trabajadores.find(x=>x.id==tid);
+    const dias=new Map();
+    for(const r of ok){
+      const a=dias.get(r.fecha)||{ini:null,fin:null,desc:0,horas:0,sueldo:0,sinHorario:false};
+      if(r.hora_inicio){ const i=aMin(hora(r.hora_inicio)), f=finMin(r);
+        if(a.ini==null || i<a.ini) a.ini=i; if(a.fin==null || f>a.fin) a.fin=f; } else a.sinHorario=true;
+      a.desc+=Number(r.descanso_min||0); a.horas+=Number(r.horas)*Number(r.personas||1); a.sueldo+=Number(r.salario);
+      dias.set(r.fecha,a);
+    }
+    const hm = m => m==null ? '—' : minAHora(((m%1440)+1440)%1440) + (m>=1440?' <small>(+1)</small>':'');
+    const T={desc:0,horas:0,sueldo:0}; for(const a of dias.values()){ T.desc+=a.desc; T.horas+=a.horas; T.sueldo+=a.sueldo; }
+    const [y,mm]=$('msMes').value.split('-').map(Number);
+    const tit=`${MESES[mm-1].charAt(0).toUpperCase()+MESES[mm-1].slice(1)} ${y} · ${esc(t?.nombre)}${t?.tipo==='manijero'?' <small>(manijero)</small>':''}`;
+    $('msHoja').innerHTML = cabeceraHoja(tit, `Del ${fechaES(d1)} al ${fechaES(d2)} · ${dias.size} día${dias.size===1?'':'s'} trabajado${dias.size===1?'':'s'}`)
+      + `${tablaIni('mensual', INFORMES.mensual.cols.map(c=>c[0]))}<tr><th>Día</th><th class="c">H. inicio</th><th class="c">H. fin</th>
+          <th class="n">Descanso</th><th class="n">Total horas</th><th class="n">Sueldo día</th></tr>
+        ${[...dias].map(([f,a])=>`<tr><td>${fechaES(f).slice(0,5)} ${DIAS[aFecha(f).getDay()]}</td>
+          <td class="c">${hm(a.ini)}</td><td class="c">${hm(a.fin)}</td><td class="n">${a.desc?a.desc+' min':''}</td>
+          <td class="n">${hh(a.horas)}</td><td class="n">${eur(a.sueldo)}</td></tr>`).join('')}
+        <tr class="total"><td>TOTAL MES</td><td></td><td></td><td class="n">${T.desc?T.desc+' min':''}</td><td class="n">${hh(T.horas)}</td><td class="n">${eur(T.sueldo)}</td></tr></table>`
+      + (dias.size?'':'<p>No hay registros validados de este trabajador en el mes.</p>')
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Solo registros validados. Si un día tiene varios registros: primera hora de inicio, última de fin y descansos sumados.
+         ${t?.tipo==='manijero'?'Horas = horas × personas de la cuadrilla; el sueldo incluye el plus diario.':''}</div>`;
+    $('msHoja').classList.remove('oculto');
+    $('msAviso').textContent = pend ? `⚠ Hay ${pend} registro(s) pendientes de validar en este mes que NO se incluyen.` : '';
+  }catch(e){ fallo(e); }
+}
+
+// ---------------------------------------------------------------- DIARIO DE UN DÍA (todo completo)
+async function informeDia(){
+  const f=$('diFecha').value; if(!f) return toast('Elige el día', true);
+  try{
+    const [rows, prods] = await Promise.all([
+      todo(()=>sb.from('v_diario').select('*').eq('fecha',f).order('trabajador').order('hora_inicio').order('id')),
+      todo(()=>sb.from('v_productos_aplicados').select('id,diario_id,producto,cantidad,unidad,coste,plaga_motivo').eq('fecha',f).order('id'))]);
+    const pp=new Map(); prods.forEach(p=>{ if(!pp.has(p.diario_id)) pp.set(p.diario_id,[]); pp.get(p.diario_id).push(p); });
+    const hp = r => Number(r.horas)*Number(r.personas||1);
+    const T={horas:0,hp:0,sal:0,maq:0,prod:0,tot:0,n:0};
+    rows.filter(r=>r.validada).forEach(r=>{ T.n++; T.horas+=Number(r.horas); T.hp+=hp(r); T.sal+=Number(r.salario); T.maq+=Number(r.coste_maquina||0);
+      T.prod+=Number(r.coste_productos||0); T.tot+=Number(r.coste_total||0); });
+    const nd=`${DIAS[aFecha(f).getDay()]} ${fechaES(f)}`;
+    $('diHoja').innerHTML = cabeceraHoja('Diario del '+nd, `${rows.length} registro${rows.length===1?'':'s'} · ${new Set(rows.map(r=>r.trabajador_id)).size} trabajadores`)
+      + `${tablaIni('dia', INFORMES.dia.cols.map(c=>c[0]))}<tr><th>Trabajador</th><th>Parcela / cultivo</th><th>Faena</th><th class="c">H. inicio</th><th class="c">H. fin</th>
+          <th class="n">Desc.</th><th class="n">Horas</th><th class="n">Pers.</th><th class="n">Horas × pers.</th><th class="n">Salario</th><th>Maquinaria</th><th class="n">Maq. €</th>
+          <th>Productos (plaga / motivo)</th><th class="n">Prod. €</th><th class="n">Total €</th><th>Observaciones</th><th class="c">Estado</th></tr>
+        ${rows.map(r=>`<tr class="${r.validada?'':'pendiente'}"><td>${esc(r.trabajador)}${r.tipo_trabajador==='manijero'?' <small>(manijero)</small>':''}</td>
+          <td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
+          <td class="c">${r.hora_inicio?hora(r.hora_inicio):'—'}</td><td class="c">${r.hora_inicio?hora(r.hora_fin)+(aMin(hora(r.hora_fin))<=aMin(hora(r.hora_inicio))?' <small>(+1)</small>':''):'—'}</td>
+          <td class="n">${r.descanso_min?r.descanso_min+"'":''}</td><td class="n">${hh(r.horas)}</td><td class="n">${r.personas}</td><td class="n">${hh(hp(r))}</td>
+          <td class="n">${eur(r.salario)}${Number(r.plus_aplicado)>0?`<br><small>incl. plus ${eur(r.plus_aplicado)}</small>`:''}</td>
+          <td>${esc(r.maquina)}</td><td class="n">${r.maquina?eur(r.coste_maquina):''}</td>
+          <td>${(pp.get(r.id)||[]).map(p=>`${esc(p.producto)} ${num(p.cantidad,3)} ${esc(p.unidad)}${p.plaga_motivo?` <small>(${esc(p.plaga_motivo)})</small>`:''}`).join('<br>')}</td>
+          <td class="n">${Number(r.coste_productos)?eur(r.coste_productos):''}</td><td class="n"><b>${eur(r.coste_total)}</b></td>
+          <td>${r.peonada?'Peonada. ':''}${r.importado?'Importado. ':''}${esc(r.observaciones)}</td>
+          <td class="c">${r.validada?'Validado':'Pendiente'}${r.borrar_solicitado?'<br><small>borrar</small>':''}</td></tr>`).join('')}
+        <tr class="total"><td colspan="6">TOTAL (${T.n} validados)</td><td class="n">${hh(T.horas)}</td><td></td><td class="n">${hh(T.hp)}</td><td class="n">${eur(T.sal)}</td>
+          <td></td><td class="n">${eur(T.maq)}</td><td></td><td class="n">${eur(T.prod)}</td><td class="n">${eur(T.tot)}</td><td colspan="2"></td></tr></table>`
+      + (rows.length?'':'<p>No hay registros este día.</p>')
+      + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Los pendientes de validar salen en gris y no se suman.</div>`;
+    $('diHoja').classList.remove('oculto');
   }catch(e){ fallo(e); }
 }
 
@@ -1897,6 +2065,8 @@ const PROG={
              base:()=>({desde:vf('maDesde'),hasta:vf('maHasta'),campana:vf('maCampana'),con_productos:true,validada:true})},
   avisos:   {dims:{parcela_id:'avParcela'}, otros:['avDesde','avHasta'],
              base:()=>({desde:vf('avDesde'),hasta:vf('avHasta'),con_productos:true})},
+  mensual:  {dims:{trabajador_id:'msTrab'}, otros:['msMes'], sinTodos:true, sinRegistros:'(sin registros ese mes)',
+             base:()=>{ const [a,b]=rangoMes(); return {desde:a,hasta:b}; }},
   semtrab:  {dims:{trabajador_id:'stTrab'}, otros:['stViernes'], sinTodos:true,
              base:()=>({desde:sumarDias($('stViernes').value,-6),hasta:$('stViernes').value})},
   campanas: {dims:{parcela_id:'cpParcela',cultivo_id:'cpCultivo'}, otros:['cpSituacion'],
@@ -1939,7 +2109,7 @@ async function progresivo(v){
       if(!c.sinTodos && el.dataset.todos===undefined) el.dataset.todos = el.options[0]?.value==='' ? el.options[0].text : 'Todos';
       el.innerHTML = opciones(DIM_TABLA[d], true, c.sinTodos?undefined:el.dataset.todos, r=>ids.has(String(r.id)));
       if(c.sinTodos){
-        if(!el.options.length) el.innerHTML='<option value="">(sin registros esa semana)</option>';
+        if(!el.options.length) el.innerHTML=`<option value="">${c.sinRegistros||'(sin registros esa semana)'}</option>`;
         el.value = ids.has(cur) ? cur : el.options[0].value;
       } else if(cur && ids.has(cur)) el.value=cur;
       else if(cur){ el.value=''; quitados.push(el.closest('label')?.firstChild?.textContent.trim()||d); cambio=true; }
