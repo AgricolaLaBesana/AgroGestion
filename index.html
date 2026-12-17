@@ -133,6 +133,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
 .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .kpi{flex:1 1 130px;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px}
 .kpi b{display:block;font-size:20px;color:var(--verde)}
+.horario{font-size:.85em;color:#555;white-space:nowrap}
 .rsLey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:4px 0 12px}
 .rsLey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .rsFila{display:grid;grid-template-columns:130px 1fr 92px;align-items:center;gap:10px;margin:7px 0;font-size:13px}
@@ -638,7 +639,12 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button type="button" class="btn sec mini" onclick="addProducto()">+ Producto</button>
     </div>
     <label style="margin-top:12px">Observaciones<textarea id="dfObs"></textarea></label>
-    <label class="chk staff" style="margin-top:10px"><input type="checkbox" id="dfUltimo"> 🏁 Último día de campaña de esta parcela (cierra su campaña en esta fecha)</label>
+    <label class="staff" style="margin-top:10px;max-width:520px">🏁 Último día de campaña de esta parcela
+      <select id="dfCierre">
+        <option value="">— no cerrar ninguna campaña —</option>
+        <option value="actual">Cerrar la campaña de este registro (y abrir la siguiente desde mañana)</option>
+        <option value="anterior">Cerrar la campaña anterior (este registro es su último día)</option>
+      </select></label>
     <div id="dfCostes" class="aviso"></div>
     <div class="pie">
       <button type="button" class="btn peligro oculto" id="dfBorrar" onclick="borrarFaena()">Borrar</button>
@@ -676,22 +682,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
 </dialog>
 
 <!-- DIÁLOGO FACTURA -->
-<dialog id="dCierre">
-  <form class="cuerpo" method="dialog" onsubmit="return false">
-    <h2 id="ciTit">Campaña</h2>
-    <p id="ciTxt" class="meta"></p>
-    <div class="fila">
-      <label>Cultivo / variedad<select id="ciCultivo"></select></label>
-      <label>Inicio<input type="date" id="ciInicio" onchange="anioCierre()"></label>
-    </div>
-    <div class="fila" style="align-items:center">
-      <span style="font-size:13px;color:var(--gris)">La campaña es del…</span>
-      <label class="chk" style="flex:0 0 auto"><input type="radio" name="ciAnio" value="0"><span id="ciA0">año de inicio</span></label>
-      <label class="chk" style="flex:0 0 auto"><input type="radio" name="ciAnio" value="1"><span id="ciA1">año siguiente</span></label>
-    </div>
-    <div class="pie"><button type="button" class="btn sec" id="ciNo">Cancelar</button><button type="button" class="btn" id="ciSi">Aceptar</button></div>
-  </form>
-</dialog>
+
 
 <dialog id="dFactura">
   <form class="cuerpo" method="dialog" onsubmit="return false">
@@ -741,7 +732,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.1 · 17/12/2026';
+const VERSION = '8.2 · 17/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1523,7 +1514,7 @@ async function abrirFaena(id){
   $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
-  $('dfDesc').value=f.descanso_min??0; $('dfUltimo').checked=false;
+  $('dfDesc').value=f.descanso_min??0; $('dfCierre').value='';
   $('dfPlus').value = f.plus_manual ?? (id && f.plus_dia!=null ? f.plus_dia : ''); delete $('dfPlus').dataset.tocado;
   if(f.plus_manual!=null) $('dfPlus').dataset.tocado='1';
   const editable = f.importado ? esStaff : (esStaff || !id || !f.validada);
@@ -1584,7 +1575,7 @@ async function guardarFaena(){
     $('dfGuardar').disabled=true; const {error}=await sb.rpc('guardar_diario',{p}); $('dfGuardar').disabled=false;
     if(error) return fallo(error);
     $('dFaena').close(); toast('Registro importado actualizado (horas, personas y salario sin cambios)');
-    if($('dfUltimo').checked) await cerrarCampanaDesdeDiario(Number(p.parcela_id), p.fecha, Number(p.cultivo_id)||null);
+    if($('dfCierre').value) await cerrarCampanaDesdeDiario($('dfCierre').value, Number(p.parcela_id), p.fecha, Number(p.cultivo_id)||null);
     refrescarTrasFaena();
     if(p.productos.length) cargarExistencias().then(contadores);
     return;
@@ -1595,6 +1586,8 @@ async function guardarFaena(){
     if(!$('dfIni').value) throw new Error('Indica la hora de inicio');
     if(!$('dfPeonada').checked && !$('dfFin').value) throw new Error('Indica la hora de fin o marca peonada');
     if(duracion($('dfIni').value,$('dfFin').value)===0) throw new Error('La hora de fin no puede ser igual a la de inicio');
+    if($('dfCierre').value && !$('dfCultivo').value && !M.campanas.some(c=>c.parcela_id==$('dfParcela').value && c.fecha_inicio<=$('dfFecha').value && (!c.fecha_fin||c.fecha_fin>=$('dfFecha').value)))
+      throw new Error('Para cerrar la campaña, indica el cultivo del registro');
     const desc = $('dfDesc').value==='' ? 0 : Number($('dfDesc').value);
     if(!Number.isInteger(desc) || desc<0) throw new Error('El descanso son minutos enteros (0 o más)');
     if(!$('dfPeonada').checked && desc >= duracion($('dfIni').value,$('dfFin').value)) throw new Error('El descanso no puede ser igual o mayor que la jornada');
@@ -1626,73 +1619,74 @@ async function guardarFaena(){
   if(error) return fallo(error);
   if(!esStaff){ $('dFaena').close(); toast('Parte guardado'); resumenParte(p); return; }
   $('dFaena').close(); toast('Registro guardado');
-  if($('dfUltimo').checked) await cerrarCampanaDesdeDiario(Number(p.parcela_id), p.fecha, Number(p.cultivo_id)||null);
+  if($('dfCierre').value) await cerrarCampanaDesdeDiario($('dfCierre').value, Number(p.parcela_id), p.fecha, Number(p.cultivo_id)||null);
   refrescarTrasFaena();
   if(esStaff && p.productos.length) cargarExistencias().then(contadores);
 }
 
 // ---------------------------------------------------------------- CIERRE DE CAMPAÑA DESDE EL DIARIO
-// Ventana para pedir cultivo, fecha de inicio y año (de inicio / siguiente). Devuelve los datos o null.
-function pedirCampana({titulo, texto, cultivo, inicio, inicioFijo, si, no}){
-  return new Promise(resolve=>{
-    $('ciTit').textContent=titulo; $('ciTxt').innerHTML=texto;
-    $('ciCultivo').innerHTML=opciones('cultivos',false,'— cultivo —'); $('ciCultivo').value=cultivo??'';
-    $('ciInicio').value=inicio||''; $('ciInicio').disabled=!!inicioFijo;
-    document.querySelectorAll('[name=ciAnio]').forEach(r=>r.checked=false); anioCierre();
-    $('ciSi').textContent=si; $('ciNo').textContent=no;
-    $('ciSi').onclick=()=>{
-      const r=[...document.querySelectorAll('[name=ciAnio]')].find(x=>x.checked);
-      if(!$('ciCultivo').value || !$('ciInicio').value) return toast('Indica cultivo y fecha de inicio', true);
-      if(!r) return toast('Elige si la campaña es del año de inicio o del siguiente', true);
-      $('dCierre').close(); resolve({cultivo_id:Number($('ciCultivo').value), fecha_inicio:$('ciInicio').value, numero:Number($('ciInicio').value.slice(0,4))+Number(r.value)});
-    };
-    $('ciNo').onclick=()=>{ $('dCierre').close(); resolve(null); };
-    $('dCierre').showModal();
-  });
-}
-function anioCierre(){ const y=$('ciInicio').value?Number($('ciInicio').value.slice(0,4)):null;
-  $('ciA0').textContent=y?`año de inicio (${y})`:'año de inicio'; $('ciA1').textContent=y?`año siguiente (${y+1})`:'año siguiente'; }
-async function cerrarCampanaDesdeDiario(parcela, fecha, cultivo){
+// modo 'actual'  : cierra la campaña del registro en su fecha (si no existe, la crea desde el 1 de enero de su año)
+//                  y abre la siguiente (año + 1, mismo cultivo) desde el día siguiente.
+// modo 'anterior': cierra la campaña del año anterior en la fecha del registro (que pasa a ser su último día).
+//                  Si no existe, la crea desde el 1 de enero de ese año. Si la campaña del registro empezaba antes,
+//                  su inicio pasa al día siguiente.
+async function cerrarCampanaDesdeDiario(modo, parcela, fecha, cultivo){
   try{
-    M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
-    const nomP=M.parcelas.find(x=>x.id===parcela)?.nombre||'';
-    const nomC=id=>M.cultivos.find(x=>x.id===id)?.nombre||'';
-    const deP=M.campanas.filter(c=>c.parcela_id===parcela);
-    let c=deP.find(c=>c.fecha_inicio<=fecha && (!c.fecha_fin || c.fecha_fin>=fecha));
-    if(c){
-      if(c.fecha_fin && c.fecha_fin!==fecha && !confirm(`La campaña ${c.numero} de ${nomP} ya terminaba el ${fechaES(c.fecha_fin)}. ¿Cambiar su fin al ${fechaES(fecha)}?`)) return;
-      const {error}=await sb.from('campanas').update({fecha_fin:fecha}).eq('id',c.id); if(error) return fallo(error);
-      toast(`Campaña ${c.numero} (${nomC(c.cultivo_id)}) de ${nomP} cerrada el ${fechaES(fecha)}`);
-    } else {
-      const prev=deP.filter(x=>x.fecha_fin && x.fecha_fin<fecha).sort((a,b)=>b.fecha_fin.localeCompare(a.fecha_fin))[0];
-      let ini = prev ? sumarDias(prev.fecha_fin,1) : null;
-      // sin campaña anterior: primer registro de la parcela en el año de esa fecha
-      if(!ini){ const {data}=await sb.from('diario').select('fecha').eq('parcela_id',parcela).gte('fecha',fecha.slice(0,4)+'-01-01').lte('fecha',fecha).order('fecha').limit(1); ini=data?.[0]?.fecha||fecha; }
-      const d=await pedirCampana({titulo:`Crear y cerrar la campaña de ${nomP}`,
-        texto:`${esc(nomP)} no tiene ninguna campaña abierta el ${fechaES(fecha)}. Se creará una campaña que termina ese día.<br>Fecha de inicio propuesta: ${prev?'el día siguiente al fin de su campaña anterior':'su primer registro de '+fecha.slice(0,4)} (puedes cambiarla).`,
-        cultivo:cultivo||prev?.cultivo_id, inicio:ini, si:'Crear y cerrar', no:'Cancelar'});
-      if(!d) return toast('No se ha cerrado ninguna campaña');
-      if(d.fecha_inicio>fecha) return toast('La fecha de inicio no puede ser posterior al último día', true);
-      const {error}=await sb.from('campanas').insert({parcela_id:parcela, cultivo_id:d.cultivo_id, numero:d.numero, fecha_inicio:d.fecha_inicio, fecha_fin:fecha});
-      if(error) return fallo(error.code==='23505'?{message:'Ya existe esa campaña (año) para esa parcela y cultivo'}:error);
-      toast(`Campaña ${d.numero} de ${nomP} creada y cerrada el ${fechaES(fecha)}`);
-      c={cultivo_id:d.cultivo_id};
-    }
-    // ¿abrir la siguiente?
+    const leer = async()=>{ M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false})); return M.campanas.filter(c=>c.parcela_id===parcela); };
+    let deP=await leer();
+    const nomP=M.parcelas.find(x=>x.id===parcela)?.nombre||'', nomC=id=>M.cultivos.find(x=>x.id===id)?.nombre||'';
     const manana=sumarDias(fecha,1);
-    const ya=deP.find(x=>x.fecha_inicio>fecha || (x.fecha_inicio<=manana && x.fecha_fin && x.fecha_fin>=manana && x.id!==c.id));
-    if(ya){ toast(`${nomP} ya tiene otra campaña después (${ya.numero}, desde ${fechaES(ya.fecha_inicio)})`); }
-    else {
-      const d=await pedirCampana({titulo:`¿Abrir la siguiente campaña de ${nomP}?`,
-        texto:`Empezaría el ${fechaES(manana)} y quedaría abierta (sin fecha de fin).`,
-        cultivo:c.cultivo_id, inicio:manana, inicioFijo:true, si:'Abrir campaña', no:'No, solo cerrar'});
-      if(d){
-        const {error}=await sb.from('campanas').insert({parcela_id:parcela, cultivo_id:d.cultivo_id, numero:d.numero, fecha_inicio:manana});
-        if(error) return fallo(error.code==='23505'?{message:'Ya existe esa campaña (año) para esa parcela y cultivo: elige el otro año'}:error);
-        toast(`Abierta la campaña ${d.numero} de ${nomP} desde el ${fechaES(manana)}`);
+    const actual=deP.find(c=>c.fecha_inicio<=fecha && (!c.fecha_fin || c.fecha_fin>=fecha));
+    const N = actual ? actual.numero : Number(fecha.slice(0,4));
+    const cult = cultivo || actual?.cultivo_id;
+    if(!cult) return toast('El registro no tiene cultivo: no se puede crear la campaña', true);
+    // inicio de una campaña nueva del año y: el 1 de enero, o el día siguiente al fin de la campaña previa si termina después
+    const inicioDesde = (y, antesDe) => { let ini=`${y}-01-01`;
+      for(const c of deP) if(c.fecha_fin && c.fecha_fin>=ini && c.fecha_fin<antesDe) ini=sumarDias(c.fecha_fin,1);
+      return ini; };
+    const plan=[], ops=[];
+    if(modo==='actual'){
+      if(actual){
+        if(actual.fecha_fin && actual.fecha_fin!==fecha) plan.push(`• La campaña ${actual.numero} (${nomC(actual.cultivo_id)}) terminaba el ${fechaES(actual.fecha_fin)}: pasará a terminar el ${fechaES(fecha)}.`);
+        else plan.push(`• Cerrar la campaña ${actual.numero} (${nomC(actual.cultivo_id)}) el ${fechaES(fecha)}.`);
+        ops.push(()=>sb.from('campanas').update({fecha_fin:fecha}).eq('id',actual.id));
+      } else {
+        const ini=inicioDesde(N, fecha);
+        plan.push(`• Crear la campaña ${N} (${nomC(cult)}) del ${fechaES(ini)} al ${fechaES(fecha)}.`);
+        ops.push(()=>sb.from('campanas').insert({parcela_id:parcela, cultivo_id:cult, numero:N, fecha_inicio:ini, fecha_fin:fecha}));
+      }
+      const despues=deP.find(c=>c.id!==actual?.id && (c.fecha_inicio>fecha || (c.fecha_inicio<=manana && (!c.fecha_fin||c.fecha_fin>=manana))));
+      if(despues) plan.push(`• No se abre la siguiente: ya existe la campaña ${despues.numero} desde el ${fechaES(despues.fecha_inicio)}.`);
+      else {
+        const sigC = actual?.cultivo_id || cult;
+        plan.push(`• Abrir la campaña ${N+1} (${nomC(sigC)}) desde el ${fechaES(manana)}, sin fecha de fin.`);
+        ops.push(()=>sb.from('campanas').insert({parcela_id:parcela, cultivo_id:sigC, numero:N+1, fecha_inicio:manana}));
+      }
+    } else {   // anterior
+      const P=N-1;
+      const prev=deP.filter(c=>c.numero===P && c.id!==actual?.id).sort((a,b)=>(b.cultivo_id===cult)-(a.cultivo_id===cult))[0];
+      if(actual && actual.fecha_inicio<=fecha){
+        if(actual.fecha_fin && actual.fecha_fin<manana) return toast(`La campaña ${actual.numero} termina el ${fechaES(actual.fecha_fin)}: no se puede mover su inicio. Revísala en Maestros → Campañas`, true);
+        plan.push(`• La campaña ${actual.numero} (${nomC(actual.cultivo_id)}) empezaba el ${fechaES(actual.fecha_inicio)}: pasará a empezar el ${fechaES(manana)}.`);
+        ops.push(()=>sb.from('campanas').update({fecha_inicio:manana}).eq('id',actual.id));
+      }
+      if(prev){
+        if(prev.fecha_inicio>fecha) return toast(`La campaña ${P} empieza el ${fechaES(prev.fecha_inicio)}, después de este registro. Revísala en Maestros → Campañas`, true);
+        plan.push(`• Cerrar la campaña ${P} (${nomC(prev.cultivo_id)}) el ${fechaES(fecha)}${prev.fecha_fin&&prev.fecha_fin!==fecha?` (antes terminaba el ${fechaES(prev.fecha_fin)})`:''}.`);
+        ops.push(()=>sb.from('campanas').update({fecha_fin:fecha}).eq('id',prev.id));
+      } else {
+        const ini=inicioDesde(P, fecha);
+        plan.push(`• Crear la campaña ${P} (${nomC(cult)}) del ${fechaES(ini)} al ${fechaES(fecha)}.`);
+        ops.push(()=>sb.from('campanas').insert({parcela_id:parcela, cultivo_id:cult, numero:P, fecha_inicio:ini, fecha_fin:fecha}));
       }
     }
-    M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
+    if(!confirm(`Cierre de campaña de ${nomP}:\n\n${plan.join('\n')}\n\n¿Continuar?`)) return toast('No se ha cambiado ninguna campaña');
+    for(const op of ops){
+      const {error}=await op();
+      if(error){ await leer(); return fallo(error.code==='23505'?{message:'Ya existe una campaña de ese año para esa parcela y cultivo (revísala en Maestros → Campañas)'}:error); }
+    }
+    await leer();
+    toast(`Campañas de ${nomP} actualizadas`);
   }catch(e){ fallo(e); }
 }
 // Resumen de los partes metidos en esta sesión (el trabajador no puede consultar partes guardados)
@@ -1743,29 +1737,33 @@ function imprimir(vista, orientacion){
 async function informePago(){
   const vie=$('pgViernes').value, sab=sumarDias(vie,-6);
   try{
-    const rows = await todo(()=>sb.from('v_diario').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,personas,salario,validada')
+    const rows = await todo(()=>sb.from('v_diario').select('trabajador_id,trabajador,tipo_trabajador,fecha,horas,personas,salario,validada,hora_inicio,hora_fin')
                                   .gte('fecha',sab).lte('fecha',vie).order('trabajador'));
     const ok=rows.filter(r=>r.validada), pend=rows.length-ok.length;
     const dias=[...Array(7)].map((_,i)=>sumarDias(sab,i));
     const m=new Map();
     for(const r of ok){
-      const a=m.get(r.trabajador_id)||{nombre:r.trabajador, manijero:r.tipo_trabajador==='manijero', total:0, horas:0, dia:Array(7).fill(0), pers:Array(7).fill(0)};
+      const a=m.get(r.trabajador_id)||{nombre:r.trabajador, manijero:r.tipo_trabajador==='manijero', total:0, horas:0, dia:Array(7).fill(0), pers:Array(7).fill(0), ini:Array(7).fill(null), fin:Array(7).fill(null)};
       const hp=Number(r.horas)*Number(r.personas||1), i=dias.indexOf(r.fecha);
+      if(r.hora_inicio){ const ini=aMin(hora(r.hora_inicio)), fin=finMin(r);   // primera entrada y última salida del día
+        if(a.ini[i]==null || ini<a.ini[i]) a.ini[i]=ini; if(a.fin[i]==null || fin>a.fin[i]) a.fin[i]=fin; }
       a.total+=Number(r.salario); a.horas+=hp; a.dia[i]+=hp; a.pers[i]=Math.max(a.pers[i], Number(r.personas||1)); m.set(r.trabajador_id,a);
     }
     const filas=[...m.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     const T={total:0,horas:0,dia:Array(7).fill(0)}; filas.forEach(f=>{T.total+=f.total;T.horas+=f.horas;f.dia.forEach((h,i)=>T.dia[i]+=h);});
     const celdaH = (h,p,man) => h ? (man&&p?`${p} / `:'')+hh(h) : '';
+    const hm = m => minAHora(((m%1440)+1440)%1440)+(m>=1440?'<sup>+1</sup>':'');
+    const celdaHorario = (f,i) => f.ini[i]==null ? '' : `<br><span class="horario">${hm(f.ini[i])}–${hm(f.fin[i])}</span>`;
     $('pgHoja').innerHTML = cabeceraHoja('Pago semanal de trabajadores',
         `<b>Día de pago: viernes ${fechaES(vie)}</b> · Semana del sábado ${fechaES(sab)} al viernes ${fechaES(vie)}`)
       + `${tablaIni('pago', INFORMES.pago.cols.map(c=>c[0]))}<tr><th>Trabajador</th><th class="n">Total €</th><th class="n">Horas</th>
           ${dias.map(d=>`<th class="c">${DIAS[aFecha(d).getDay()]}<br>${fechaES(d).slice(0,5)}</th>`).join('')}</tr>
         ${filas.map(f=>`<tr><td>${esc(f.nombre)}${f.manijero?' <small>(manijero)</small>':''}</td><td class="n">${eur(f.total)}</td><td class="n">${hh(f.horas)}</td>
-          ${f.dia.map((h,i)=>`<td class="n">${celdaH(h,f.pers[i],f.manijero)}</td>`).join('')}</tr>`).join('')}
+          ${f.dia.map((h,i)=>`<td class="n">${celdaH(h,f.pers[i],f.manijero)}${h?celdaHorario(f,i):''}</td>`).join('')}</tr>`).join('')}
         <tr class="total"><td>TOTAL</td><td class="n">${eur(T.total)}</td><td class="n">${hh(T.horas)}</td>${T.dia.map(h=>`<td class="n">${celdaH(h)}</td>`).join('')}</tr></table>`
       + (filas.length?'':'<p>No hay registros validados en esta semana.</p>')
       + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Solo incluye registros validados. El total incluye el plus diario de los manijeros.
-         En los manijeros, cada día aparece como «personas / horas» (horas × personas de la cuadrilla).</div>`;
+         En los manijeros, cada día aparece como «personas / horas» (horas × personas de la cuadrilla). Debajo, la hora de entrada y la de salida de la jornada.</div>`;
     $('pgHoja').classList.remove('oculto');
     $('pgAviso').textContent = pend ? `⚠ Hay ${pend} registro(s) pendientes de validar en esta semana que NO se incluyen.` : '';
   }catch(e){ fallo(e); }
