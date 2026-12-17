@@ -268,9 +268,22 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
       <button class="btn sec" onclick="cargarFaenas(true)">Filtrar</button>
     </div>
-    <div class="staff fila" style="margin-bottom:10px">
+    <div class="staff fila" style="margin-bottom:6px;align-items:center">
       <button class="btn mini" onclick="validarSeleccion()">✓ Validar seleccionados</button>
       <button class="btn sec mini" onclick="selPendientes()">Seleccionar pendientes</button>
+      <span style="flex:1"></span>
+      <button class="btn sec mini" onclick="irInicioDiario()" title="Primeros 100 registros del filtro">⏮ Ir al inicio</button>
+      <button class="btn sec mini" onclick="irFinalDiario()" title="Últimos 100 registros del filtro">Ir al final ⏭</button>
+    </div>
+    <div class="staff card" id="barraMasiva" style="padding:8px 12px;margin-bottom:10px">
+      <div class="fila" style="align-items:flex-end;gap:8px 14px">
+        <div style="flex:0 0 auto;align-self:center"><b>Registros del filtro actual: <span id="nFiltro">…</span></b><br>
+          <small class="meta">Los cambios se aplican a todos ellos</small></div>
+        <label style="flex:1 1 180px">Nueva parcela<select id="cmNuevaParcela"></select></label>
+        <button class="btn sec" onclick="cambioMasivo('parcela')">Cambiar parcela</button>
+        <label style="flex:1 1 180px">Nueva faena<select id="cmNuevaFaena"></select></label>
+        <button class="btn sec" onclick="cambioMasivo('faena')">Cambiar faena</button>
+      </div>
     </div>
     <div id="kpiFaenas" class="kpis"></div>
     <div id="listaFaenas"></div>
@@ -625,6 +638,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button type="button" class="btn sec mini" onclick="addProducto()">+ Producto</button>
     </div>
     <label style="margin-top:12px">Observaciones<textarea id="dfObs"></textarea></label>
+    <label class="chk staff" style="margin-top:10px"><input type="checkbox" id="dfUltimo"> 🏁 Último día de campaña de esta parcela (cierra su campaña en esta fecha)</label>
     <div id="dfCostes" class="aviso"></div>
     <div class="pie">
       <button type="button" class="btn peligro oculto" id="dfBorrar" onclick="borrarFaena()">Borrar</button>
@@ -662,6 +676,23 @@ dialog h2{margin:0 0 10px;font-size:18px}
 </dialog>
 
 <!-- DIÁLOGO FACTURA -->
+<dialog id="dCierre">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="ciTit">Campaña</h2>
+    <p id="ciTxt" class="meta"></p>
+    <div class="fila">
+      <label>Cultivo / variedad<select id="ciCultivo"></select></label>
+      <label>Inicio<input type="date" id="ciInicio" onchange="anioCierre()"></label>
+    </div>
+    <div class="fila" style="align-items:center">
+      <span style="font-size:13px;color:var(--gris)">La campaña es del…</span>
+      <label class="chk" style="flex:0 0 auto"><input type="radio" name="ciAnio" value="0"><span id="ciA0">año de inicio</span></label>
+      <label class="chk" style="flex:0 0 auto"><input type="radio" name="ciAnio" value="1"><span id="ciA1">año siguiente</span></label>
+    </div>
+    <div class="pie"><button type="button" class="btn sec" id="ciNo">Cancelar</button><button type="button" class="btn" id="ciSi">Aceptar</button></div>
+  </form>
+</dialog>
+
 <dialog id="dFactura">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2 id="dcTitulo">Factura</h2>
@@ -707,10 +738,10 @@ dialog h2{margin:0 0 10px;font-size:18px}
 //  (Supabase → Project Settings → API Keys / Data API)
 // =====================================================================
 const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4 ';
+const SUPABASE_ANON_KEY = 'TU_ANON_KEY';
 // =====================================================================
 
-const VERSION = '7.9 · 14/12/2026';
+const VERSION = '8.0 · 16/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -953,6 +984,7 @@ function rellenarSelects(){
   $('fiCultivo').innerHTML=opciones('cultivos',true,'Todos');
   $('ffTrab').innerHTML=opciones('trabajadores',true,'Todos');
   $('ffFaena').innerHTML=opciones('faenas',true,'Todas'); $('ffProducto').innerHTML=opciones('productos',true,'Todos');
+  $('cmNuevaParcela').innerHTML=opciones('parcelas',false,'— elige parcela —'); $('cmNuevaFaena').innerHTML=opciones('faenas',false,'— elige faena —');
   for(const id of ['rvTrab','dtTrab','fiTrab']) $(id).innerHTML=opciones('trabajadores',true,'Todos');
   for(const id of ['rvParcela','dtParcela','cpParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
   for(const id of ['dtCultivo','cpCultivo']) $(id).innerHTML=opciones('cultivos',true,'Todos');
@@ -1217,7 +1249,7 @@ function duracion(ini, fin){ // en minutos; si fin < inicio termina al día sigu
 }
 
 // ---------------------------------------------------------------- FAENAS
-let pagina=0; const TAM=100; let filasFaenas=[];
+let pagina=0; const TAM=100; let filasFaenas=[]; let offsetDiario=0, totalFiltro=0, seqDiario=0;
 // Filtros del Diario como objeto (sirve para la tabla, los totales y los filtros progresivos)
 function filtrosDiario(){
   const p={desde:vf('ffDesde'), hasta:vf('ffHasta'), campana:vf('ffCampana'), trabajador_id:esStaff?vf('ffTrab'):null,
@@ -1245,13 +1277,17 @@ function ordenarDiario(col){
   try{ localStorage.setItem('a70_ordDiario', JSON.stringify(ordDiario)); }catch(e){}
   cargarFaenas(true);
 }
-async function cargarFaenas(reset){
-  if(reset){ pagina=0; filasFaenas=[]; }
+async function cargarFaenas(reset, desde=0){
+  const seq = reset ? ++seqDiario : seqDiario;   // si llega una carga más reciente, esta se descarta
+  if(reset){ pagina=0; filasFaenas=[]; offsetDiario=desde;
+    if($('tbFaenas')) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default" class="meta">Cargando…</td></tr>`; }
   const {col,asc}=ordDiario, o={ascending:asc, nullsFirst:false};
   let q = aplicarFiltros(sb.from('v_diario').select('*')).order(col,o);
   if(col==='fecha') q=q.order('hora_inicio',o); else q=q.order('fecha',{ascending:false});
   q=q.order('id',{ascending:asc && col==='fecha'});
-  const {data,error} = await q.range(pagina*TAM, pagina*TAM+TAM-1);
+  const ini=offsetDiario+pagina*TAM;
+  const {data,error} = await q.range(ini, ini+TAM-1);
+  if(seq!==seqDiario) return;
   if(error) return fallo(error);
   filasFaenas.push(...data);
   if(reset){
@@ -1264,9 +1300,43 @@ async function cargarFaenas(reset){
     if(!data.length) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default">No hay registros con estos filtros.</td></tr>`;
   }
   $('tbFaenas').insertAdjacentHTML('beforeend', data.map(filaDiario).join(''));
-  $('btnMas').classList.toggle('oculto', data.length<TAM);
   pagina++;
-  if(reset) resumenFaenas();
+  if(reset) await resumenFaenas();
+  else actualizarMas();
+}
+function actualizarMas(){
+  const a=offsetDiario+1, b=offsetDiario+filasFaenas.length;
+  $('btnMas').textContent = `Cargar 100 más (registros ${num(a,0)}–${num(b,0)} de ${num(totalFiltro,0)})`;
+  $('btnMas').classList.toggle('oculto', b>=totalFiltro);
+}
+async function irInicioDiario(){ await cargarFaenas(true,0); $('hojaDiario')?.scrollTo({top:0}); }
+async function irFinalDiario(){
+  const {data,error}=await sb.rpc('totales_diario',{p:filtrosDiario()}); if(error) return fallo(error);
+  const n=Number(data?.[0]?.registros||0);
+  await cargarFaenas(true, Math.max(0,n-TAM));
+  const h=$('hojaDiario'); if(h) h.scrollTop=h.scrollHeight;
+}
+async function cambioMasivo(tipo){
+  const sel = tipo==='parcela' ? $('cmNuevaParcela') : $('cmNuevaFaena');
+  if(!sel.value) return toast(`Elige la ${tipo} nueva`, true);
+  const p=filtrosDiario();
+  const {data,error}=await sb.rpc('totales_diario',{p}); if(error) return fallo(error);
+  const n=Number(data?.[0]?.registros||0);
+  if(!n) return toast('No hay registros con el filtro actual', true);
+  const nom=sel.selectedOptions[0].text;
+  const filtros=Object.keys(p).filter(k=>k!=='campana').length;
+  if(!confirm(`¿Cambiar la ${tipo} de los ${num(n,0)} registros del filtro actual a «${nom}»?`
+      + (tipo==='parcela'?'\n\nLa campaña y el cultivo de esos registros se recalculan con los de la nueva parcela.':'')
+      + (!filtros?'\n\n⚠ No has filtrado por fechas, trabajador, parcela, faena ni producto.':''))) return;
+  if(n>500 && !confirm(`Son ${num(n,0)} registros. ¿Seguro?`)) return;
+  const r=await sb.rpc('cambiar_diario_masivo', tipo==='parcela' ? {p, p_parcela_id:Number(sel.value)} : {p, p_faena_id:Number(sel.value)});
+  if(r.error) return fallo(r.error);
+  // si se filtraba por la parcela/faena antigua, el filtro pasa a la nueva para seguir viendo esos registros
+  const f = tipo==='parcela' ? $('ffParcela') : $('ffFaena');
+  if(f.value){ if(![...f.options].some(o=>o.value===sel.value)) f.add(new Option(nom, sel.value)); f.value=sel.value; }
+  sel.value='';
+  await progresivo('faenas'); await cargarFaenas(true); contadores();
+  toast(`${tipo==='parcela'?'Parcela':'Faena'} cambiada en ${num(r.data,0)} registros`);
 }
 function filaDiario(f){
   const noche = f.hora_inicio && f.hora_fin && aMin(f.hora_fin)<=aMin(f.hora_inicio);
@@ -1285,7 +1355,9 @@ function filaDiario(f){
     <td class="prod" title="${esc((f.productos||'').replace(/\n/g,', '))}">${esc((f.productos||'').replace(/\n/g,', '))}</td></tr>`;
 }
 async function resumenFaenas(){
+  const seq=seqDiario;
   const {data,error}=await sb.rpc('totales_diario',{p:filtrosDiario()});
+  if(seq!==seqDiario) return;
   if(error) return fallo(error);
   const t=data?.[0]||{registros:0,horas:0,salario:0,salario_validado:0,pendientes:0};
   $('kpiFaenas').innerHTML = `<div class="kpi"><b>${num(t.registros,0)}</b><span>registros</span></div>
@@ -1293,7 +1365,7 @@ async function resumenFaenas(){
     <div class="kpi"><b>${num(t.pendientes,0)}</b><span>pendientes de validar</span></div>
     ${esStaff?`<div class="kpi"><b>${eur(t.salario_validado)}</b><span>salarios validados</span></div>`:''}`;
   if($('totReg')){ $('totReg').textContent=`Total: ${num(t.registros,0)}`; $('totHoras').textContent=hh(t.horas); $('totSal').textContent=esStaff?eur(t.salario):''; }
-  $('btnMas').textContent = `Cargar 100 más (mostrando ${num(filasFaenas.length,0)} de ${num(t.registros,0)})`;
+  totalFiltro=Number(t.registros); $('nFiltro').textContent=num(t.registros,0); actualizarMas();
 }
 function selPendientes(marcar=true){
   document.querySelectorAll('.selreg').forEach(c=>c.checked=marcar);
@@ -1451,7 +1523,7 @@ async function abrirFaena(id){
   $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
-  $('dfDesc').value=f.descanso_min??0;
+  $('dfDesc').value=f.descanso_min??0; $('dfUltimo').checked=false;
   $('dfPlus').value = f.plus_manual ?? (id && f.plus_dia!=null ? f.plus_dia : ''); delete $('dfPlus').dataset.tocado;
   if(f.plus_manual!=null) $('dfPlus').dataset.tocado='1';
   const editable = f.importado ? esStaff : (esStaff || !id || !f.validada);
@@ -1511,7 +1583,9 @@ async function guardarFaena(){
     }
     $('dfGuardar').disabled=true; const {error}=await sb.rpc('guardar_diario',{p}); $('dfGuardar').disabled=false;
     if(error) return fallo(error);
-    $('dFaena').close(); toast('Registro importado actualizado (horas, personas y salario sin cambios)'); refrescarTrasFaena();
+    $('dFaena').close(); toast('Registro importado actualizado (horas, personas y salario sin cambios)');
+    if($('dfUltimo').checked) await cerrarCampanaDesdeDiario(Number(p.parcela_id), p.fecha, Number(p.cultivo_id)||null);
+    refrescarTrasFaena();
     if(p.productos.length) cargarExistencias().then(contadores);
     return;
   }
@@ -1551,8 +1625,75 @@ async function guardarFaena(){
   $('dfGuardar').disabled=false;
   if(error) return fallo(error);
   if(!esStaff){ $('dFaena').close(); toast('Parte guardado'); resumenParte(p); return; }
-  $('dFaena').close(); toast('Registro guardado'); refrescarTrasFaena();
+  $('dFaena').close(); toast('Registro guardado');
+  if($('dfUltimo').checked) await cerrarCampanaDesdeDiario(Number(p.parcela_id), p.fecha, Number(p.cultivo_id)||null);
+  refrescarTrasFaena();
   if(esStaff && p.productos.length) cargarExistencias().then(contadores);
+}
+
+// ---------------------------------------------------------------- CIERRE DE CAMPAÑA DESDE EL DIARIO
+// Ventana para pedir cultivo, fecha de inicio y año (de inicio / siguiente). Devuelve los datos o null.
+function pedirCampana({titulo, texto, cultivo, inicio, inicioFijo, si, no}){
+  return new Promise(resolve=>{
+    $('ciTit').textContent=titulo; $('ciTxt').innerHTML=texto;
+    $('ciCultivo').innerHTML=opciones('cultivos',false,'— cultivo —'); $('ciCultivo').value=cultivo??'';
+    $('ciInicio').value=inicio||''; $('ciInicio').disabled=!!inicioFijo;
+    document.querySelectorAll('[name=ciAnio]').forEach(r=>r.checked=false); anioCierre();
+    $('ciSi').textContent=si; $('ciNo').textContent=no;
+    $('ciSi').onclick=()=>{
+      const r=[...document.querySelectorAll('[name=ciAnio]')].find(x=>x.checked);
+      if(!$('ciCultivo').value || !$('ciInicio').value) return toast('Indica cultivo y fecha de inicio', true);
+      if(!r) return toast('Elige si la campaña es del año de inicio o del siguiente', true);
+      $('dCierre').close(); resolve({cultivo_id:Number($('ciCultivo').value), fecha_inicio:$('ciInicio').value, numero:Number($('ciInicio').value.slice(0,4))+Number(r.value)});
+    };
+    $('ciNo').onclick=()=>{ $('dCierre').close(); resolve(null); };
+    $('dCierre').showModal();
+  });
+}
+function anioCierre(){ const y=$('ciInicio').value?Number($('ciInicio').value.slice(0,4)):null;
+  $('ciA0').textContent=y?`año de inicio (${y})`:'año de inicio'; $('ciA1').textContent=y?`año siguiente (${y+1})`:'año siguiente'; }
+async function cerrarCampanaDesdeDiario(parcela, fecha, cultivo){
+  try{
+    M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
+    const nomP=M.parcelas.find(x=>x.id===parcela)?.nombre||'';
+    const nomC=id=>M.cultivos.find(x=>x.id===id)?.nombre||'';
+    const deP=M.campanas.filter(c=>c.parcela_id===parcela);
+    let c=deP.find(c=>c.fecha_inicio<=fecha && (!c.fecha_fin || c.fecha_fin>=fecha));
+    if(c){
+      if(c.fecha_fin && c.fecha_fin!==fecha && !confirm(`La campaña ${c.numero} de ${nomP} ya terminaba el ${fechaES(c.fecha_fin)}. ¿Cambiar su fin al ${fechaES(fecha)}?`)) return;
+      const {error}=await sb.from('campanas').update({fecha_fin:fecha}).eq('id',c.id); if(error) return fallo(error);
+      toast(`Campaña ${c.numero} (${nomC(c.cultivo_id)}) de ${nomP} cerrada el ${fechaES(fecha)}`);
+    } else {
+      const prev=deP.filter(x=>x.fecha_fin && x.fecha_fin<fecha).sort((a,b)=>b.fecha_fin.localeCompare(a.fecha_fin))[0];
+      let ini = prev ? sumarDias(prev.fecha_fin,1) : null;
+      // sin campaña anterior: primer registro de la parcela en el año de esa fecha
+      if(!ini){ const {data}=await sb.from('diario').select('fecha').eq('parcela_id',parcela).gte('fecha',fecha.slice(0,4)+'-01-01').lte('fecha',fecha).order('fecha').limit(1); ini=data?.[0]?.fecha||fecha; }
+      const d=await pedirCampana({titulo:`Crear y cerrar la campaña de ${nomP}`,
+        texto:`${esc(nomP)} no tiene ninguna campaña abierta el ${fechaES(fecha)}. Se creará una campaña que termina ese día.<br>Fecha de inicio propuesta: ${prev?'el día siguiente al fin de su campaña anterior':'su primer registro de '+fecha.slice(0,4)} (puedes cambiarla).`,
+        cultivo:cultivo||prev?.cultivo_id, inicio:ini, si:'Crear y cerrar', no:'Cancelar'});
+      if(!d) return toast('No se ha cerrado ninguna campaña');
+      if(d.fecha_inicio>fecha) return toast('La fecha de inicio no puede ser posterior al último día', true);
+      const {error}=await sb.from('campanas').insert({parcela_id:parcela, cultivo_id:d.cultivo_id, numero:d.numero, fecha_inicio:d.fecha_inicio, fecha_fin:fecha});
+      if(error) return fallo(error.code==='23505'?{message:'Ya existe esa campaña (año) para esa parcela y cultivo'}:error);
+      toast(`Campaña ${d.numero} de ${nomP} creada y cerrada el ${fechaES(fecha)}`);
+      c={cultivo_id:d.cultivo_id};
+    }
+    // ¿abrir la siguiente?
+    const manana=sumarDias(fecha,1);
+    const ya=deP.find(x=>x.fecha_inicio>fecha || (x.fecha_inicio<=manana && x.fecha_fin && x.fecha_fin>=manana && x.id!==c.id));
+    if(ya){ toast(`${nomP} ya tiene otra campaña después (${ya.numero}, desde ${fechaES(ya.fecha_inicio)})`); }
+    else {
+      const d=await pedirCampana({titulo:`¿Abrir la siguiente campaña de ${nomP}?`,
+        texto:`Empezaría el ${fechaES(manana)} y quedaría abierta (sin fecha de fin).`,
+        cultivo:c.cultivo_id, inicio:manana, inicioFijo:true, si:'Abrir campaña', no:'No, solo cerrar'});
+      if(d){
+        const {error}=await sb.from('campanas').insert({parcela_id:parcela, cultivo_id:d.cultivo_id, numero:d.numero, fecha_inicio:manana});
+        if(error) return fallo(error.code==='23505'?{message:'Ya existe esa campaña (año) para esa parcela y cultivo: elige el otro año'}:error);
+        toast(`Abierta la campaña ${d.numero} de ${nomP} desde el ${fechaES(manana)}`);
+      }
+    }
+    M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
+  }catch(e){ fallo(e); }
 }
 // Resumen de los partes metidos en esta sesión (el trabajador no puede consultar partes guardados)
 function resumenParte(p){

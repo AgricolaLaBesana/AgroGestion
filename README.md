@@ -1,15 +1,41 @@
-# AgroGestión A70: diario de faenas, compras y existencias (versión 7.6)
+# AgroGestión A70: diario de faenas, compras y existencias (versión 8.0)
 
 Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de datos en Supabase. Funciona en móvil, tablet y PC.
 
 ## Qué incluye
+
+### Versión 8.0
+- **Cambios masivos en el Diario** (Administrador y Supervisor): bajo los filtros aparece **«Registros del filtro actual: N»** con una lista **Nueva parcela** + botón **Cambiar parcela** y otra **Nueva faena** + botón **Cambiar faena**, independientes. El cambio se aplica a **todos los registros del filtro actual** (pendientes, validados e importados) tras confirmar el número. Al cambiar de parcela, la campaña y el cultivo se recalculan con los de la nueva parcela. Los importes no cambian.
+- **⏮ Ir al inicio / Ir al final ⏭**: saltan a los 100 primeros o a los 100 últimos registros del filtro actual.
+- **Último día de campaña desde el Diario**: al guardar un registro con la casilla **🏁 Último día de campaña de esta parcela**:
+  - si la parcela tiene una campaña abierta en esa fecha, se cierra ese día;
+  - si no tiene, pide cultivo, fecha de inicio (propone el día siguiente al fin de su campaña anterior o su primer registro de ese año) y año (de inicio o siguiente), y la crea ya cerrada;
+  - después pregunta si se abre la **siguiente campaña** desde el día siguiente (cultivo y año), o solo se cierra.
+- **Maestros**: no se puede borrar ningún dato que esté usado en el diario, campañas, albaranes, facturas, composiciones de productos o en otro maestro (la base de datos lo impide; sale «está en uso, márcalo como inactivo»). Al cambiar el nombre de una parcela, faena, trabajador, etc., todos sus registros muestran el nombre nuevo, porque el diario guarda la referencia y no el nombre.
+
+### Versión 7.9
+- Arreglado: al abrir una **nueva factura de proveedor** después de haber abierto otra que ya tenía albaranes, el proveedor quedaba bloqueado y no se podía elegir.
+- El formulario del **Diario** es más ancho (820 px en ordenador; en el móvil sigue ocupando la pantalla).
+- No cambia la base de datos: solo hay que subir el nuevo `index.html`.
+
+### Versión 7.8: grupos de faena
+- Nueva tabla **Grupos de faena** en *Maestros y tarifas*, con los grupos que ya tenían las faenas (53 en los datos importados) (COGIDA, LABORES, PODA DE INVIERNO…). Se pueden añadir, renombrar o desactivar.
+- Al dar de alta o editar una **faena**, el grupo se elige de una **lista desplegable** y es **obligatorio**.
+- Las faenas que no tenían grupo pasan a **SIN GRUPO**, para que les asignes el suyo.
+- Si se renombra un grupo, todas sus faenas y los informes (*Costes agrupados → Grupo de faena*) lo reflejan.
+
+### Versión 7.7
+- **Pago semanal:** en los manijeros, cada día aparece como **personas / horas** (por ejemplo «12 / 85,00»), con el mismo tamaño de letra.
+- **Punto de millar** en todas las cifras de informes y pantallas (también en las de cuatro cifras: 3.691,50 €). Los CSV exportados no llevan punto de millar, para que Excel los lea como números.
+- Arreglado el botón **Salir**, que no cerraba la sesión.
+- No cambia la base de datos: solo hay que subir el nuevo `index.html`.
 
 ### Novedades de la versión 7.6
 - **Descanso:** en cada registro, campo *Descanso (min)*, en minutos enteros, que se resta de las horas. En una **peonada**, el descanso alarga la hora de fin (las horas siguen siendo las de la peonada).
 - **Plus de manijero editable:** al dar de alta o editar un registro de un manijero, el plus del día sale con el valor de la tarifa y se puede **bajar** (nunca subir por encima de la tarifa; la base de datos lo impide). Se paga una vez al día; si se rebaja en cualquier registro de ese día, vale el rebajado. Solo lo cambian el Administrador y el Supervisor.
 - **Tarifas de trabajadores con hasta 6 decimales** (€/hora).
 - **Plagas / motivos:** nueva lista en *Maestros y tarifas → Plagas / motivos*. En cada producto aplicado se elige de la lista; con el botón **+** junto a la lista se añade una nueva sin salir del registro. Las plagas que ya estaban escritas se pasan solas a la lista.
-- **Pago semanal y Semanal por trabajador:** en los manijeros, las horas son **horas × personas** de la cuadrilla, y en cada día aparece entre paréntesis el nº de personas.
+- **Pago semanal y Semanal por trabajador:** en los manijeros, las horas son **horas × personas** de la cuadrilla, y en cada día aparece el nº de personas.
 - **Informes nuevos (papel):**
   - **Mensual por trabajador** (folio vertical): mes y año y trabajador; una fila por día trabajado con día (dd/mm y día de la semana), hora de inicio (la primera), hora de fin (la última), descanso, total horas y sueldo del día, y el total del mes. Solo registros validados.
   - **Diario de un día** (folio apaisado): todos los registros de ese día con trabajador, parcela y cultivo, faena, horario, descanso, horas, personas, horas × personas, salario (con el plus), maquinaria y su coste, productos con cantidad y plaga, coste de productos, total, observaciones y estado. Los pendientes salen en gris y no se suman.
@@ -47,11 +73,11 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
   - **No se pueden modificar** las personas, las horas (ni el horario) ni el salario original. La base de datos lo impide aunque se intente.
   - El coste de máquina se calcula como horas × €/h de la máquina. En los registros de importe fijo, que no tienen horas, ese coste es 0.
 - **Parcelas:** nuevo campo **tipo**, que puede ser *Parcela* o *Centro de gasto* (almacenes, maquinaria, obras, casetas…).
-- **Faenas:** nuevo campo **grupo** (COGIDA, PODA DE INVIERNO, PORTE…). En *Costes agrupados* se puede agrupar por grupo de faena.
+- **Faenas:** nuevo campo **grupo** (COGIDA, PODA DE INVIERNO, PORTE…). En *Costes agrupados* se puede agrupar por grupo de faena. Desde la v7.8 el grupo se elige de la tabla *Grupos de faena*.
 - **Tarifas:** se crea la tarifa €/h actual de cada trabajador (último €/jornal ÷ 6,5) para los partes nuevos. El plus de manijero hay que ponerlo a mano en Maestros → Trabajadores.
 
 **Cómo importar:**
-1. Ejecuta `actualizacion_v7_6.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
+1. Ejecuta `actualizacion_v8_0.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
 2. Descomprime `importacion_diario.zip` y ejecuta sus archivos SQL en orden, del 1 al 9 (ver `LEEME_importacion.txt`).
 3. El último archivo compara año a año con el Excel: todas las filas deben decir **OK**.
 
@@ -139,11 +165,11 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 |---|---|
 | `schema.sql` | Crea toda la base de datos en Supabase. ⚠ Si ya existía, **borra todos los datos** de AgroGestión y empieza de cero (los usuarios de acceso se conservan) |
 | `index.html` | La aplicación (hay que pegar la clave de Supabase) |
-| `actualizacion_v7_6.sql` | Si ya tienes la v6 o la v7 instalada: aplica todos los cambios hasta la v7.6 **sin borrar nada**. Se puede ejecutar más de una vez |
+| `actualizacion_v8_0.sql` | Si ya tienes la v6 o la v7 instalada: aplica todos los cambios hasta la v8.0 **sin borrar nada**. Se puede ejecutar más de una vez |
 | `importacion_diario.zip` | Scripts para cargar el diario antiguo (ejecutar después de la actualización) |
 
 Las migraciones de versiones anteriores ya no hacen falta: con `schema.sql` se instala la versión completa.
-La app muestra su versión debajo del botón *Entrar* y encima del menú (ahora **v7.6**). Si no la ves actualizada, recarga con Ctrl + F5.
+La app muestra su versión debajo del botón *Entrar* y encima del menú (ahora **v8.0**). Si no la ves actualizada, recarga con Ctrl + F5.
 
 ---
 
@@ -185,6 +211,6 @@ const SUPABASE_ANON_KEY = 'TU_ANON_KEY';   // ← pega aquí la clave
 
 - Las faenas pendientes aparecen con la etiqueta naranja *Pendiente de validar*. El menú muestra cuántas hay, y se pueden validar de una en una o en bloque.
 - **Borrar**: el Supervisor marca "Solicitar borrado" y el Administrador lo revisa en **Solicitudes de borrado**. Un dato en uso (por ejemplo, una parcela con faenas) no se puede borrar: márcalo como inactivo.
-- En los informes semanales, las horas de un manijero son horas × personas de su cuadrilla (con el nº de personas de cada día entre paréntesis). El total en € ya incluye a toda su cuadrilla y el plus diario.
+- En los informes semanales, las horas de un manijero son horas × personas de su cuadrilla (en el pago semanal, cada día como «personas / horas»). El total en € ya incluye a toda su cuadrilla y el plus diario.
 - Un turno nocturno cuenta en el día en que empieza.
 - Plan gratuito de Supabase: el proyecto se pausa tras 7 días sin uso y no hay copias de seguridad automáticas. Conviene exportar los informes de vez en cuando.
