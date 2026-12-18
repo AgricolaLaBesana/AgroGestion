@@ -742,7 +742,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.3 · 17/12/2026';
+const VERSION = '8.4 · 18/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -865,7 +865,7 @@ function verVista(v){
   if(v==='existencias') informeExistencias();
   if(v==='avisos') informeAvisos();
 }
-function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else cargarFaenas(true); contadores(); }
+function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else if(vistaActual==='semtrab') informeTrabajador(); else cargarFaenas(true); contadores(); }
 async function contadores(){
   if(!esStaff) return;
   const {count} = await sb.from('diario').select('id',{count:'exact',head:true}).eq('validada',false);
@@ -1873,7 +1873,7 @@ async function informeTrabajador(){
     const hp = r => Number(r.horas)*Number(r.personas||1);
     const sh=ok.reduce((s,r)=>s+hp(r),0), ss=ok.reduce((s,r)=>s+Number(r.salario),0);
     const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+hp(r),0);
-    const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td>${esc(r.creado_por_nombre)}</td>
+    const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td><button class="btn sec mini no-print" style="margin-right:4px;padding:1px 6px" title="Editar este registro" onclick="abrirFaena(${r.id})">✎</button>${esc(r.creado_por_nombre)}</td>
           <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
           <td class="n">${r.personas}</td><td class="c">${r.hora_inicio?hora(r.hora_inicio):'—'}</td><td class="c">${r.hora_inicio?hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''):'—'}</td>
           <td class="n">${hh(hp(r))}${r.personas>1?`<br><small>${hh(r.horas)} h × ${r.personas}</small>`:''}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
