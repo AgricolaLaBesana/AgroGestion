@@ -213,6 +213,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <button data-v="campanas" class="staff">🌾 Costes por campaña</button>
   <button data-v="compras" class="staff">🛒 Compras anuales</button>
   <button data-v="materias" class="staff">🧪 Materias activas aplicadas</button>
+  <button data-v="sincamp" class="staff">🌱 Parcelas sin campaña</button>
   <button data-v="avisos" class="staff">⚠️ Avisos de límites<span id="bdgAvisos" class="badge oculto" title="Avisos este año"></span></button>
   <div class="grupo staff">Administración</div>
   <button data-v="maestros" class="staff">🗂️ Maestros y tarifas</button>
@@ -230,6 +231,15 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button class="btn" style="width:100%">Entrar</button>
     </form>
     <p class="meta" style="text-align:center;margin-bottom:0">Versión <span class="verApp"></span></p>
+  </section>
+
+  <!-- PARCELAS SIN CAMPAÑA -->
+  <section id="v-sincamp" class="vista oculto">
+    <h2 class="tit">Parcelas sin campaña</h2>
+    <div class="filtros no-print">
+      <label style="max-width:200px">Campaña (año)<select id="scAnio" onchange="informeSinCampana()"></select></label>
+    </div>
+    <div id="scRes"></div>
   </section>
 
   <!-- RESUMEN POR CULTIVO (inicio del administrador) -->
@@ -732,7 +742,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.2 · 17/12/2026';
+const VERSION = '8.3 · 17/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -841,6 +851,9 @@ function verVista(v){
   document.querySelectorAll('.vista').forEach(s=>s.classList.toggle('oculto', s.id!=='v-'+v));
   if(v==='faenas') cargarFaenas(true);
   if(v==='inicio') cargarInicio();
+  if(v==='sincamp'){ if(!$('scAnio').options.length){ const y=new Date().getFullYear();
+      $('scAnio').innerHTML=[...new Set([y+1,y,y-1,y-2,y-3,...M.campanas.map(c=>c.numero)])].sort((a,b)=>b-a).map(a=>`<option value="${a}" ${a===y?'selected':''}>${a}</option>`).join(''); }
+    informeSinCampana(); }
   if(PROG[v]) progresivo(v);
   if(v==='maestros') pintarSubMaestros();
   if(v==='usuarios') cargarUsuarios();
@@ -1034,7 +1047,7 @@ function pintarPeonadas(){
     <p class="aviso">Los registros con peonada de esa fecha en adelante se recalculan.</p></div>`;
 }
 // ---- Campañas
-let campEdit=null, campFiltro='';
+let campEdit=null, campFiltro='', campNueva=null, campAnio=new Date().getFullYear();
 const nomCampana = c => c ? `${c.numero} · ${nombreDe('cultivos',c.cultivo_id)}` : '';
 // Campaña de un registro: la de su parcela que incluye la fecha; si no hay, el año de la fecha
 function campanaDe(parcela_id, fecha){
@@ -1058,7 +1071,8 @@ function pintarCampanas(){
       <td>${fechaES(x.fecha_inicio)}</td><td>${x.fecha_fin?fechaES(x.fecha_fin):'<span class="etq pend">en curso</span>'}</td><td>${esc(x.notas)}</td>
       <td style="white-space:nowrap">${x.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}<button class="btn sec mini" onclick="campEdit=M.campanas.find(z=>z.id===${x.id});pintarCampanas()">Editar</button></td></tr>`).join('')
       || '<tr><td colspan="7">Sin campañas</td></tr>'}</table>
-    <div class="card" style="margin-top:12px"><b>${campEdit?'Editar campaña':'Nueva campaña'}</b>
+    ${campEdit ? '' : formNuevaCampana()}
+    <div class="card ${campEdit?'':'oculto'}" style="margin-top:12px"><b>Editar campaña</b>
       <div class="fila"><label>Parcela<select id="caParcela">${opciones('parcelas',!!campEdit,'— parcela —')}</select></label>
         <label>Cultivo / variedad<select id="caCultivo">${opciones('cultivos',!!campEdit,'— cultivo —')}</select></label>
       </div>
@@ -1075,9 +1089,88 @@ function pintarCampanas(){
       <div class="pie">${campEdit&&esAdmin?'<button class="btn peligro" onclick="borrarCampana()">Borrar</button>':''}
         ${campEdit?'<button class="btn sec" onclick="campEdit=null;pintarCampanas()">Cancelar</button>':''}
         <button class="btn" onclick="guardarCampana()">Guardar campaña</button></div></div></div>`;
-  if(campEdit){ $('caParcela').value=c.parcela_id; $('caCultivo').value=c.cultivo_id; }
-  actualizarAnioCamp(true);
+  if(campEdit){ $('caParcela').value=c.parcela_id; $('caCultivo').value=c.cultivo_id; actualizarAnioCamp(true); }
+  else rellenarParcelasNueva();
 }
+// Nueva campaña: 1º el año de la campaña, 2º la parcela (solo parcelas —no centros de gasto— que aún no tienen esa campaña)
+function formNuevaCampana(){
+  const y=new Date().getFullYear();
+  const anios=[...new Set([y-3,y-2,y-1,y,y+1,y+2,campAnio,...M.campanas.map(c=>c.numero)])].sort((a,b)=>b-a);
+  return `<div class="card" style="margin-top:12px"><b>Nueva campaña</b>
+    <div class="fila">
+      <label style="flex:0 1 160px">1. Campaña (año)<select id="cnNumero" onchange="campAnio=Number(this.value);rellenarParcelasNueva()">
+        ${anios.map(a=>`<option value="${a}" ${a===campAnio?'selected':''}>${a}</option>`).join('')}</select></label>
+      <label>2. Parcela <small id="cnCuenta" class="meta"></small><select id="cnParcela" onchange="proponerInicioNueva()"></select></label>
+      <label>3. Cultivo / variedad<select id="cnCultivo">${opciones('cultivos',false,'— cultivo —')}</select></label>
+    </div>
+    <div class="fila"><label>Inicio<input type="date" id="cnInicio"></label>
+      <label>Fin (último día de recolección; vacío si está en curso)<input type="date" id="cnFin"></label>
+      <label style="flex:2 1 200px">Notas<input id="cnNotas"></label></div>
+    <div class="pie"><button class="btn" onclick="guardarCampanaNueva()">Crear campaña</button></div></div>`;
+}
+const parcelasSinCampana = n => M.parcelas.filter(p=>p.activo && p.tipo!=='Centro de gasto' && !M.campanas.some(c=>c.parcela_id===p.id && c.numero===n))
+  .sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+function rellenarParcelasNueva(){
+  if(!$('cnParcela')) return;
+  const n=Number($('cnNumero').value), lista=parcelasSinCampana(n);
+  $('cnParcela').innerHTML='<option value="">— parcela —</option>'+lista.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
+  $('cnCuenta').textContent=`(${lista.length} sin campaña ${n})`;
+  if(campNueva && campNueva.numero===n && lista.some(p=>p.id===campNueva.parcela_id)) $('cnParcela').value=campNueva.parcela_id;
+  proponerInicioNueva();
+}
+function proponerInicioNueva(){
+  const n=Number($('cnNumero').value), pid=Number($('cnParcela').value);
+  let ini=`${n}-01-01`;
+  if(pid){
+    const prev=M.campanas.filter(c=>c.parcela_id===pid && c.fecha_fin && c.numero<n).sort((a,b)=>b.fecha_fin.localeCompare(a.fecha_fin))[0];
+    if(prev && prev.fecha_fin>=`${n-1}-01-01`) ini=sumarDias(prev.fecha_fin,1);
+    const ult=M.campanas.filter(c=>c.parcela_id===pid && c.numero<n).sort((a,b)=>b.numero-a.numero)[0];
+    if(ult && !$('cnCultivo').value) $('cnCultivo').value=ult.cultivo_id;
+  }
+  $('cnInicio').value=ini;
+}
+async function guardarCampanaNueva(){
+  const fila={numero:Number($('cnNumero').value), parcela_id:Number($('cnParcela').value)||null, cultivo_id:Number($('cnCultivo').value)||null,
+    fecha_inicio:$('cnInicio').value||null, fecha_fin:$('cnFin').value||null, notas:$('cnNotas').value.trim()||null};
+  if(!fila.parcela_id || !fila.cultivo_id || !fila.fecha_inicio) return toast('Parcela, cultivo y fecha de inicio son obligatorios', true);
+  if(fila.fecha_fin && fila.fecha_fin<fila.fecha_inicio) return toast('El fin no puede ser anterior al inicio', true);
+  const y=Number(fila.fecha_inicio.slice(0,4));
+  if(fila.numero!==y && fila.numero!==y+1 && !confirm(`La campaña ${fila.numero} empieza en ${y}. Lo normal es que sea del año de inicio o del siguiente. ¿Crearla igualmente?`)) return;
+  const {error}=await sb.from('campanas').insert(fila);
+  if(error) return fallo(error.code==='23505'?{message:'Ya existe esa campaña (año) para esa parcela y cultivo'}:error);
+  M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
+  const nom=nombreDe('parcelas',fila.parcela_id); campNueva=null; campAnio=fila.numero;
+  pintarCampanas(); toast(`Campaña ${fila.numero} de ${nom} creada: sus registros de esas fechas pasan a esa campaña y cultivo`); contadores();
+  if(vistaVolver==='sincamp'){ vistaVolver=null; verVista('sincamp'); }
+}
+let vistaVolver=null;
+function irCrearCampana(pid, n){
+  campEdit=null; campNueva={parcela_id:pid, numero:n}; campAnio=n; maestroActual='campanas'; vistaVolver='sincamp';
+  verVista('maestros'); pintarSubMaestros();
+  setTimeout(()=>$('cnCultivo')?.focus(), 100);
+}
+
+// ---------------------------------------------------------------- INFORME: PARCELAS SIN CAMPAÑA
+async function informeSinCampana(){
+  const n=Number($('scAnio').value);
+  M.campanas=await todo(()=>sb.from('campanas').select('*').order('fecha_inicio',{ascending:false}));
+  const todas=M.parcelas.filter(p=>p.activo && p.tipo!=='Centro de gasto'), sin=parcelasSinCampana(n);
+  let regs=[];
+  if(sin.length) regs=await todo(()=>sb.from('diario').select('parcela_id,fecha').gte('fecha',`${n}-01-01`).lte('fecha',`${n}-12-31`).in('parcela_id',sin.map(p=>p.id)).order('id'));
+  const porP=new Map(); for(const r of regs){ const a=porP.get(r.parcela_id)||{n:0,ult:null}; a.n++; if(!a.ult||r.fecha>a.ult) a.ult=r.fecha; porP.set(r.parcela_id,a); }
+  const ultima=pid=>M.campanas.filter(c=>c.parcela_id===pid && c.numero<n).sort((a,b)=>b.numero-a.numero)[0];
+  $('scRes').innerHTML = `<p><b>${sin.length}</b> de ${todas.length} parcelas no tienen campaña ${n} (no se incluyen los centros de gasto, que van por año natural).</p>`
+    + (sin.length ? `<div class="tabla"><table><tr><th>Parcela</th><th class="n">Superficie (ha)</th><th>Última campaña anterior</th>
+        <th class="n">Registros en ${n}</th><th>Último registro en ${n}</th><th></th></tr>
+      ${sin.map(p=>{ const u=ultima(p.id), a=porP.get(p.id);
+        return `<tr><td>${esc(p.nombre)}</td><td class="n">${p.superficie_ha!=null?num(p.superficie_ha,4):''}</td>
+          <td>${u?`${u.numero} · ${esc(nombreDe('cultivos',u.cultivo_id))} (${u.fecha_fin?'hasta '+fechaES(u.fecha_fin):'en curso'})`:'<span class="meta">ninguna</span>'}</td>
+          <td class="n">${a?num(a.n,0):''}</td><td>${a?fechaES(a.ult):''}</td>
+          <td><button class="btn mini" onclick="irCrearCampana(${p.id},${n})">+ Crear campaña ${n}</button></td></tr>`; }).join('')}
+      </table></div>` : `<p>✅ Todas las parcelas tienen campaña ${n}.</p>`);
+}
+
+
 function actualizarAnioCamp(inicial){
   const f=$('caInicio').value, y=f?Number(f.slice(0,4)):null;
   $('caA0').textContent = y ? `año de inicio (${y})` : 'año de inicio';
