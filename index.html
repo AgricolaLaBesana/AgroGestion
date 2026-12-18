@@ -219,6 +219,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <button data-v="maestros" class="staff">🗂️ Maestros y tarifas</button>
   <button data-v="borrados" class="admin">🗑️ Solicitudes de borrado<span id="bdgBorrar" class="badge oculto"></span></button>
   <button data-v="usuarios" class="admin">🔑 Usuarios</button>
+  <button data-v="copia" class="admin">💾 Copia de seguridad</button>
 </aside>
 
 <main>
@@ -231,6 +232,23 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button class="btn" style="width:100%">Entrar</button>
     </form>
     <p class="meta" style="text-align:center;margin-bottom:0">Versión <span class="verApp"></span></p>
+  </section>
+
+  <!-- COPIA DE SEGURIDAD -->
+  <section id="v-copia" class="vista oculto">
+    <h2 class="tit">Copia de seguridad</h2>
+    <div class="card" style="max-width:760px">
+      <p style="margin-top:0">Descarga a tu ordenador un archivo <b>.zip</b> con:</p>
+      <ul style="margin:0 0 10px 18px;padding:0">
+        <li><b>AgroGestion_datos.xlsx</b>: una hoja por cada tabla de la base de datos (diario, maestros, tarifas, campañas, compras, existencias…) y una hoja <i>diario_detalle</i> con los nombres y los importes ya calculados.</li>
+        <li><b>pdfs/</b>: los PDF de las facturas de proveedores.</li>
+        <li><b>ImportarCopiaA70.bas</b>: módulo de VBA para importar todas las hojas en Access de una vez.</li>
+        <li><b>LEEME.txt</b>: cómo pasarlo a Access.</li>
+      </ul>
+      <p class="meta">Guarda cada copia con su fecha. Los usuarios de acceso (correos y contraseñas) no se incluyen: están en Supabase → Authentication.</p>
+      <button class="btn" id="btnCopia" onclick="hacerCopia()">💾 Descargar copia de seguridad</button>
+      <div id="copiaLog" class="meta" style="margin-top:10px;white-space:pre-line"></div>
+    </div>
   </section>
 
   <!-- PARCELAS SIN CAMPAÑA -->
@@ -742,7 +760,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.4 · 18/12/2026';
+const VERSION = '8.5 · 18/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1148,6 +1166,85 @@ function irCrearCampana(pid, n){
   campEdit=null; campNueva={parcela_id:pid, numero:n}; campAnio=n; maestroActual='campanas'; vistaVolver='sincamp';
   verVista('maestros'); pintarSubMaestros();
   setTimeout(()=>$('cnCultivo')?.focus(), 100);
+}
+
+// ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
+const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
+  'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
+  'campanas','diario','diario_productos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
+const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
+function cargarScript(url){ return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=url; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+url)); document.head.appendChild(s); }); }
+const reFecha=/^\d{4}-\d{2}-\d{2}$/, reMarca=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+function filaExcel(r){
+  const o={};
+  for(const [k,v] of Object.entries(r)){
+    if(v==null) o[k]=null;
+    else if(Array.isArray(v)) o[k]=v.join(', ');
+    else if(typeof v==='object') o[k]=JSON.stringify(v);
+    else if(typeof v==='string' && reFecha.test(v)){ const [y,m,d]=v.split('-').map(Number); o[k]=new Date(y,m-1,d); }
+    else if(typeof v==='string' && reMarca.test(v)){ const t=new Date(v); o[k]=isNaN(t)?v:t; }
+    else o[k]=v;
+  }
+  return o;
+}
+async function hacerCopia(){
+  if(!esAdmin) return toast('Solo el administrador puede hacer copias', true);
+  const log=t=>{ $('copiaLog').textContent+=t+'\n'; };
+  $('copiaLog').textContent=''; $('btnCopia').disabled=true;
+  try{
+    log('Preparando…');
+    if(!window.XLSX) await cargarScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    if(!window.JSZip) await cargarScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+    const ahora=new Date(), sello=`${ymd(ahora)}_${String(ahora.getHours()).padStart(2,'0')}${String(ahora.getMinutes()).padStart(2,'0')}`;
+    const wb=XLSX.utils.book_new(), resumen=[], zip=new JSZip();
+    const datos={};
+    for(const t of TABLAS_COPIA){
+      let rows;
+      try{ rows=await todo(()=>sb.from(t).select('*').order(t==='anchos_columnas'?'informe':'id')); }
+      catch(e){ rows=await todo(()=>sb.from(t).select('*')); }
+      datos[t]=rows; log(`${t}: ${num(rows.length,0)} registros`);
+    }
+    // PDF de facturas
+    let nPdf=0;
+    for(const f of datos.facturas.filter(f=>f.pdf_path)){
+      const nombre=`pdfs/factura_${f.id}_${String(f.numero_interno||f.numero||'').replace(/[^A-Za-z0-9._-]+/g,'-')}.pdf`;
+      const {data,error}=await sb.storage.from('facturas').download(f.pdf_path);
+      if(error){ log(`⚠ PDF de la factura ${f.id} no descargado: ${error.message}`); f.pdf_en_copia=null; continue; }
+      zip.file(nombre, data); f.pdf_en_copia=nombre; nPdf++;
+    }
+    log(`PDF de facturas: ${nPdf}`);
+    const det=await todo(()=>sb.from('v_diario').select('*').order('id'));
+    log(`diario_detalle: ${num(det.length,0)} registros`);
+    for(const [t,rows] of [...Object.entries(datos), ['diario_detalle',det]]){
+      resumen.push({tabla:t, registros:rows.length});
+      if(!rows.length) continue;                       // Access no importa hojas vacías
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map(filaExcel),{cellDates:true, dateNF:'dd/mm/yyyy'}), t.slice(0,31));
+    }
+    const hojaRes=XLSX.utils.json_to_sheet([{tabla:'(copia del)', registros:null, fecha:ahora}, ...resumen],{cellDates:true});
+    XLSX.utils.book_append_sheet(wb, hojaRes, 'resumen_copia');
+    log('Generando el Excel…');
+    zip.file('AgroGestion_datos.xlsx', XLSX.write(wb,{bookType:'xlsx', type:'array', compression:true}));
+    zip.file('ImportarCopiaA70.bas', VBA_COPIA.replace(/\n/g,'\r\n'));
+    zip.file('LEEME.txt', [
+      `Copia de seguridad de AgroGestión A70 · ${ahora.toLocaleString('es-ES')} · versión ${VERSION}`,'',
+      'CONTENIDO','  AgroGestion_datos.xlsx  una hoja por tabla (las tablas vacías no tienen hoja; ver la hoja resumen_copia)',
+      '                          diario_detalle = diario con nombres de trabajador, parcela, faena… e importes calculados',
+      '  pdfs\\                  PDF de las facturas (en la hoja facturas, columna pdf_en_copia)',
+      '  ImportarCopiaA70.bas    módulo VBA para Access','',
+      'PASARLA A ACCESS','  1. Descomprime este .zip en una carpeta (p. ej. C:\\CopiasA70\\'+sello+').',
+      '  2. Crea una base de datos de Access en blanco (o abre una tuya).',
+      '  3. Herramientas de base de datos > Visual Basic > Archivo > Importar archivo… > ImportarCopiaA70.bas',
+      '  4. Pon el cursor dentro de "Sub ImportarCopiaA70" y pulsa F5. Elige AgroGestion_datos.xlsx.',
+      '  5. Cada hoja se importa en una tabla a70_<nombre de la hoja>. Si ya existía una tabla con ese nombre, se sustituye.','',
+      'Los usuarios de acceso (correos y contraseñas) no se incluyen: están en Supabase > Authentication.'].join('\r\n'));
+    log('Comprimiendo…');
+    const blob=await zip.generateAsync({type:'blob', compression:'DEFLATE'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`AgroGestion_copia_${sello}.zip`;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    log(`✅ Copia descargada: AgroGestion_copia_${sello}.zip (${num(blob.size/1048576,1)} MB)`);
+    toast('Copia de seguridad descargada');
+  }catch(e){ log('❌ '+(e.message||e)); fallo(e); }
+  finally{ $('btnCopia').disabled=false; }
 }
 
 // ---------------------------------------------------------------- INFORME: PARCELAS SIN CAMPAÑA
