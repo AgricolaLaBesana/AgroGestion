@@ -144,6 +144,17 @@ dialog h2{margin:0 0 10px;font-size:18px}
 .rsFila .tot{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 @media (max-width:600px){.rsFila{grid-template-columns:90px 1fr 78px;font-size:12px}}
 .kpi span{font-size:13px;color:var(--gris)}
+.rcCtrl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;margin:0 0 10px}
+.rcCtrl label{display:flex;align-items:center;gap:5px;font-size:13px}
+.rcCtrl select{width:auto}
+.rcCamps{display:flex;flex-wrap:wrap;gap:4px 12px}
+.rcCamps i,.rcLey i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.rcLey{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:#555;margin:0 0 6px}
+.rcUni button{padding:4px 10px;border:1px solid var(--borde);background:#fff;cursor:pointer;font-size:13px}
+.rcUni button:first-child{border-radius:6px 0 0 6px}.rcUni button:last-child{border-radius:0 6px 6px 0;border-left:0}
+.rcUni button.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.rcCanvas{position:relative;width:100%;height:360px}
+.rcSube,.rcBaja,.rcIgual{font-style:normal}.rcSube{color:#c0392b}.rcBaja{color:#1e8449}
 .fab{position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;font-size:30px;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:8}
 /* Hojas imprimibles */
 .hoja{background:#fff;border:1px solid var(--borde);border-radius:6px;padding:18px;margin-top:12px;overflow-x:auto}
@@ -264,12 +275,44 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <section id="v-inicio" class="vista oculto">
     <h2 class="tit">Resumen de gastos por cultivo</h2>
     <div class="filtros no-print">
-      <label style="max-width:260px">Campaña<select id="rsCampana" onchange="cargarInicio()"></select></label>
+      <label style="max-width:260px">Campaña<select id="rsCampana" onchange="cargarInicio(true)"></select></label>
     </div>
     <p class="aviso" id="rsNota" style="margin-top:4px"></p>
     <div id="rsKpi" class="kpis"></div>
     <div class="card"><div class="rsLey" id="rsLey"></div><div id="rsGraf"></div></div>
     <div class="tabla" id="rsTabla"></div>
+
+    <h3 style="margin:22px 0 8px">Comparativa entre campañas</h3>
+    <div class="card">
+      <div class="rcCtrl no-print">
+        <label>Tipo de gasto<select id="rcTipo" onchange="pintarComparativa()">
+          <option value="todos">Todos (apilado)</option><option value="total">Total</option><option value="sueldos">Sueldos</option>
+          <option value="abonos">Abonos</option><option value="otros_productos">Resto de productos</option><option value="maquinaria">Maquinaria</option></select></label>
+        <span class="rcUni" id="rcUni"><button type="button" data-u="eur" class="on" onclick="unidadComparativa('eur')">€</button><button type="button" data-u="ha" onclick="unidadComparativa('ha')">€/ha</button></span>
+        <label><input type="checkbox" id="rcSinCult" checked onchange="pintarComparativa()"> Incluir «Sin cultivo»</label>
+      </div>
+      <div class="rcCtrl no-print"><span>Campañas:</span><span class="rcCamps" id="rcCamps"></span></div>
+      <p class="aviso" id="rcAviso" style="display:none"></p>
+      <div class="rcLey" id="rcLey"></div>
+      <div class="rcCanvas"><canvas id="rcGraf" role="img" aria-label="Gasto por cultivo y campaña"></canvas></div>
+      <div class="tabla" id="rcTabla" style="margin-top:10px"></div>
+    </div>
+
+    <h3 style="margin:22px 0 8px">Evolución del coste de una campaña frente a la media</h3>
+    <div class="card">
+      <div class="rcCtrl no-print">
+        <label>Cultivo<select id="evCultivo" onchange="pintarEvolucion()"></select></label>
+        <label>Campaña<select id="evCampana" onchange="pintarEvolucion()"></select></label>
+        <label>Tipo de gasto<select id="evTipo" onchange="pintarEvolucion()">
+          <option value="total">Total</option><option value="sueldos">Sueldos</option><option value="abonos">Abonos</option>
+          <option value="otros_productos">Resto de productos</option><option value="maquinaria">Maquinaria</option></select></label>
+      </div>
+      <p class="aviso" id="evAviso" style="display:none"></p>
+      <div class="kpis" id="evKpi"></div>
+      <div class="rcLey" id="evLey"></div>
+      <div class="rcCanvas" style="height:300px"><canvas id="evGraf" role="img" aria-label="Coste acumulado mes a mes de la campaña frente a la media de las anteriores"></canvas></div>
+      <div class="tabla" id="evTabla" style="margin-top:10px"></div>
+    </div>
   </section>
 
   <!-- PARTE DE TRABAJO (trabajadores) -->
@@ -760,7 +803,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.5 · 18/12/2026';
+const VERSION = '8.6 · 18/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2457,7 +2500,8 @@ for(const [v,c] of Object.entries(PROG))
 
 // ---------------------------------------------------------------- RESUMEN POR CULTIVO (inicio del administrador)
 const RS_SERIES=[['sueldos','Sueldos','#257de0'],['abonos','Abonos','#f47230'],['otros_productos','Resto de productos','#00b894'],['maquinaria','Maquinaria','#f2a600']];
-async function cargarInicio(){
+async function cargarInicio(soloResumen){
+  if(!soloResumen) cargarComparativa();
   const selC=$('rsCampana');
   if(!selC.options.length){
     const {data} = await sb.rpc('anios_campana');
@@ -2484,6 +2528,147 @@ async function cargarInicio(){
   $('rsTabla').innerHTML = filas.length ? `<table><tr><th>Cultivo</th>${RS_SERIES.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Total</th><th class="n">Registros</th></tr>
     ${filas.map(r=>`<tr><td>${esc(r.cultivo)}</td>${RS_SERIES.map(([k])=>`<td class="n">${eur(r[k])}</td>`).join('')}<td class="n"><b>${eur(r.total)}</b></td><td class="n">${num(r.registros,0)}</td></tr>`).join('')}
     <tr class="subtotal"><td><b>TOTAL</b></td>${RS_SERIES.map(([k])=>`<td class="n"><b>${eur(T[k])}</b></td>`).join('')}<td class="n"><b>${eur(T.total)}</b></td><td class="n">${num(filas.reduce((a,r)=>a+Number(r.registros),0),0)}</td></tr></table>` : '';
+}
+
+// ---------------------------------------------------------------- COMPARATIVA ENTRE CAMPAÑAS Y EVOLUCIÓN (v8.6)
+const RC_TIPOS=[['sueldos','Sueldos','#257de0'],['abonos','Abonos','#f47230'],['otros_productos','Resto de productos','#00b894'],['maquinaria','Maquinaria','#f2a600']];
+const RC_NOMBRE={total:'Total',sueldos:'Sueldos',abonos:'Abonos',otros_productos:'Resto de productos',maquinaria:'Maquinaria'};
+const MESES_C=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+let RC=null, rcUnidad='eur', rcSel=null, grRC=null, grEV=null;
+const rcEur = n => fmtNum(n,0,0)+'\u00a0€';
+const rcVal = (v,u) => v==null ? '—' : (u==='ha' ? fmtNum(v,0,0)+'\u00a0€/ha' : rcEur(v));
+function rcPct(a,b){ if(a==null||b==null||!b) return '—'; const p=(a-b)/b*100; return `<em class="${p>0.05?'rcSube':p<-0.05?'rcBaja':'rcIgual'}">${p>0?'+':''}${fmtNum(p,1,1)}\u00a0%</em>`; }
+async function cargarComparativa(){
+  try{
+    if(!window.Chart) await cargarScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
+    const [g, h] = await Promise.all([
+      todo(()=>sb.rpc('gasto_campanas_mes').order('cultivo').order('campana').order('mes')),
+      todo(()=>sb.rpc('superficie_campanas'))]);
+    const datos={}, ha={};
+    for(const r of g){
+      const k=r.cultivo+'|'+r.campana, o=datos[k]||(datos[k]={cultivo:r.cultivo,campana:r.campana,mesIni:r.mes_inicio,meses:{}});
+      o.mesIni=Math.min(o.mesIni, r.mes_inicio);
+      const v={sueldos:+r.sueldos||0, abonos:+r.abonos||0, otros_productos:+r.otros_productos||0, maquinaria:+r.maquinaria||0};
+      v.total=v.sueldos+v.abonos+v.otros_productos+v.maquinaria; o.meses[r.mes]=v;
+    }
+    for(const o of Object.values(datos)){ o.tot={total:0,sueldos:0,abonos:0,otros_productos:0,maquinaria:0};
+      for(const v of Object.values(o.meses)) for(const t in o.tot) o.tot[t]+=v[t]; o.ultMes=Math.max(...Object.keys(o.meses).map(Number)); }
+    for(const r of h) ha[r.cultivo+'|'+r.campana]=Number(r.ha)>0?Number(r.ha):null;
+    const campanas=[...new Set(Object.values(datos).map(o=>o.campana))].sort((a,b)=>a-b);
+    const totCult={}; for(const o of Object.values(datos)) totCult[o.cultivo]=(totCult[o.cultivo]||0)+o.tot.total;
+    const cultivos=Object.keys(totCult).sort((a,b)=>(a==='Sin cultivo')-(b==='Sin cultivo') || totCult[b]-totCult[a]);
+    RC={datos, ha, campanas, cultivos};
+    if(!rcSel) rcSel=new Set(campanas.slice(-4));
+    // Colores fijos por campaña: azul claro (antigua) → oscuro (reciente)
+    const c1=[0xB5,0xD4,0xF4], c2=[0x0C,0x44,0x7C];
+    RC.color={}; campanas.forEach((c,i)=>{ const t=campanas.length>1?i/(campanas.length-1):1;
+      RC.color[c]='#'+c1.map((x,j)=>Math.round(x+(c2[j]-x)*t).toString(16).padStart(2,'0')).join(''); });
+    $('rcCamps').innerHTML=campanas.map(c=>`<label><input type="checkbox" value="${c}" ${rcSel.has(c)?'checked':''} onchange="campComparativa(this)"><i style="background:${RC.color[c]}"></i>${c}</label>`).join('');
+    const ec=$('evCultivo'), prevC=ec.value; ec.innerHTML=cultivos.map(c=>`<option>${esc(c)}</option>`).join('');
+    if(prevC && cultivos.includes(prevC)) ec.value=prevC;
+    const ey=$('evCampana'), prevY=ey.value; ey.innerHTML=[...campanas].reverse().map(c=>`<option value="${c}">${c}</option>`).join('');
+    const hoyY=new Date().getFullYear();
+    ey.value = prevY && campanas.includes(+prevY) ? prevY : (campanas.includes(hoyY) ? hoyY : campanas[campanas.length-1]);
+    pintarComparativa(); pintarEvolucion();
+  }catch(e){ $('rcTabla').innerHTML=`<p class="aviso">No se pudo cargar la comparativa: ${esc(e.message||e)}</p>`; }
+}
+function campComparativa(el){ const c=Number(el.value); if(el.checked) rcSel.add(c); else rcSel.delete(c); pintarComparativa(); }
+function unidadComparativa(u){ rcUnidad=u; document.querySelectorAll('#rcUni button').forEach(b=>b.classList.toggle('on',b.dataset.u===u)); pintarComparativa(); }
+function colorTxt(){ return getComputedStyle(document.body).color || '#333'; }
+function pintarComparativa(){
+  if(!RC || !window.Chart) return;
+  const tipo=$('rcTipo').value, u=rcUnidad, camps=RC.campanas.filter(c=>rcSel.has(c));
+  const cults=RC.cultivos.filter(c=>$('rcSinCult').checked || c!=='Sin cultivo')
+    .filter(c=>camps.some(y=>RC.datos[c+'|'+y]));
+  const val=(c,y,t)=>{ const o=RC.datos[c+'|'+y]; if(!o) return 0; const v=o.tot[t];
+    if(u!=='ha') return v; const h=RC.ha[c+'|'+y]; return h ? v/h : null; };
+  const faltan=u==='ha' ? cults.flatMap(c=>camps.filter(y=>RC.datos[c+'|'+y] && !RC.ha[c+'|'+y]).map(y=>`${c} ${y}`)) : [];
+  $('rcAviso').style.display=faltan.length?'':'none';
+  $('rcAviso').textContent=faltan.length?`Faltan superficies (ha) en las parcelas de: ${faltan.slice(0,12).join(', ')}${faltan.length>12?'…':''}. Esas barras no se dibujan; pon la superficie en Maestros → Parcelas.`:'';
+  let cfg;
+  const ejeY={grid:{color:'#e7e7e7'},border:{display:false},beginAtZero:true,ticks:{callback:v=>fmtNum(v,0,0)+(u==='ha'?' €/ha':' €')}};
+  if(tipo==='todos'){
+    const labels=[], series=RC_TIPOS.map(()=>[]), info=[];
+    cults.forEach((c,i)=>{ camps.forEach((y,k)=>{ labels.push([String(y), k===Math.floor((camps.length-1)/2)?c:'']); info.push([c,y]);
+        RC_TIPOS.forEach(([t],j)=>series[j].push(val(c,y,t))); });
+      if(i<cults.length-1){ labels.push(['','']); info.push(null); series.forEach(s=>s.push(null)); } });
+    $('rcLey').innerHTML=RC_TIPOS.map(([,n,col])=>`<span><i style="background:${col}"></i>${n}</span>`).join('');
+    cfg={type:'bar', data:{labels, datasets:RC_TIPOS.map(([t,n,col],j)=>({label:n,data:series[j],backgroundColor:col,borderColor:'#fff',
+        borderWidth:{top:j?2:0},borderSkipped:'bottom',borderRadius:j===RC_TIPOS.length-1?{topLeft:4,topRight:4}:0,maxBarThickness:24,categoryPercentage:.9,barPercentage:.9}))},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:false},tooltip:{filter:i=>i.parsed.y!=null && info[i.dataIndex],callbacks:{
+          title:it=>{const x=it.length&&info[it[0].dataIndex]; return x?`${x[0]} · campaña ${x[1]}`:'';},
+          label:c=>`${c.dataset.label}: ${rcVal(c.parsed.y,u)}`,
+          footer:it=>{const x=it.length&&info[it[0].dataIndex]; return x?'Total: '+rcVal(val(x[0],x[1],'total'),u):'';}}}},
+        scales:{x:{stacked:true,grid:{display:false},ticks:{autoSkip:false,maxRotation:0,font:{size:11}}},y:{...ejeY,stacked:true}}}};
+  } else {
+    $('rcLey').innerHTML=camps.map(y=>`<span><i style="background:${RC.color[y]}"></i>Campaña ${y}</span>`).join('');
+    cfg={type:'bar', data:{labels:cults, datasets:camps.map(y=>({label:String(y),data:cults.map(c=>val(c,y,tipo)),backgroundColor:RC.color[y],
+        borderColor:'#fff',borderWidth:{left:1,right:1},borderSkipped:'bottom',borderRadius:{topLeft:4,topRight:4},maxBarThickness:24}))},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{
+          title:it=>it.length?`${it[0].label} · ${RC_NOMBRE[tipo]}`:'', label:c=>`Campaña ${c.dataset.label}: ${rcVal(c.parsed.y,u)}`}}},
+        scales:{x:{grid:{display:false},ticks:{autoSkip:false}},y:ejeY}}};
+  }
+  if(grRC) grRC.destroy();
+  grRC=new Chart($('rcGraf'), cfg);
+  // Tabla: el tipo elegido (o el total si es «Todos») por cultivo y campaña, con la variación de la última frente a la anterior
+  const t=tipo==='todos'?'total':tipo, dos=camps.length>1;
+  const fila=(n,vs,neg)=>`<tr><td>${neg?'<b>'+n+'</b>':esc(n)}</td>${vs.map(v=>`<td class="n">${neg?'<b>':''}${rcVal(v,u)}${neg?'</b>':''}</td>`).join('')}${dos?`<td class="n">${rcPct(vs[vs.length-1],vs[vs.length-2])}</td>`:''}</tr>`;
+  const totY=camps.map(y=>{ let s=0,h=0,ok=false; for(const c of cults){ const o=RC.datos[c+'|'+y]; if(!o) continue;
+      if(u==='ha'){ const x=RC.ha[c+'|'+y]; if(!x) continue; h+=x; } s+=o.tot[t]; ok=true; }
+    return !ok?null:(u==='ha'?(h?s/h:null):s); });
+  $('rcTabla').innerHTML = cults.length && camps.length ? `<table><tr><th>${esc(RC_NOMBRE[t])}</th>${camps.map(y=>`<th class="n">${y}</th>`).join('')}${dos?`<th class="n">${camps[camps.length-1]} / ${camps[camps.length-2]}</th>`:''}</tr>
+    ${cults.map(c=>fila(c, camps.map(y=>RC.datos[c+'|'+y]?val(c,y,t):(u==='ha'?null:0)))).join('')}
+    ${fila('TOTAL', totY, true)}</table>${u==='ha'?'<p class="meta">El total en €/ha es la suma del gasto dividida por la suma de las hectáreas con superficie.</p>':''}`
+    : '<p class="meta">Elige al menos una campaña.</p>';
+}
+// Serie acumulada mes a mes (meses 1..n) de un cultivo y campaña, en € o €/ha
+function rcAcum(c,y,t,n,u){
+  const o=RC.datos[c+'|'+y]; if(!o) return null;
+  const h=RC.ha[c+'|'+y]; if(u==='ha' && !h) return null;
+  const out=[]; let s=0; for(let m=1;m<=n;m++){ s+=(o.meses[m]?o.meses[m][t]:0); out.push(u==='ha'?s/h:s); } return out;
+}
+function rcMedia(c,y,t,n,u){
+  const prev=RC.campanas.filter(x=>x<y && RC.datos[c+'|'+x]).map(x=>rcAcum(c,x,t,n,u)).filter(Boolean);
+  if(!prev.length) return null;
+  return {n:prev.length, a:Array.from({length:n},(_,i)=>prev.reduce((s,p)=>s+p[i],0)/prev.length)};
+}
+function rcUnidadEv(c,y){ // €/ha si la campaña y alguna anterior tienen superficie; si no, €
+  return RC.ha[c+'|'+y] && RC.campanas.some(x=>x<y && RC.datos[c+'|'+x] && RC.ha[c+'|'+x]) ? 'ha' : 'eur';
+}
+function pintarEvolucion(){
+  if(!RC || !window.Chart) return;
+  const c=$('evCultivo').value, y=Number($('evCampana').value), t=$('evTipo').value;
+  const o=RC.datos[c+'|'+y];
+  const nMax=Math.max(12, ...RC.campanas.map(x=>RC.datos[c+'|'+x]?.ultMes||0));
+  const u=rcUnidadEv(c,y);
+  $('evAviso').style.display=u==='ha'?'none':'';
+  $('evAviso').textContent=`Faltan superficies (ha) de las parcelas de ${c} en esta campaña o en las anteriores: se muestra en € y no en €/ha.`;
+  if(grEV){ grEV.destroy(); grEV=null; }
+  if(!o){ $('evKpi').innerHTML=''; $('evLey').innerHTML=''; $('evTabla').innerHTML=`<p class="meta">${esc(c)} no tiene gastos en la campaña ${y}.</p>`; return; }
+  const ult=o.ultMes, cur=rcAcum(c,y,t,ult,u), me=rcMedia(c,y,t,nMax,u);
+  const mi=o.mesIni||1, etq=i=>MESES_C[(mi-1+i)%12];
+  const labels=Array.from({length:nMax},(_,i)=>nMax>12?`${i+1} · ${etq(i)}`:etq(i));
+  $('evLey').innerHTML=`<span><i style="background:#257de0"></i>Campaña ${y}</span>`+(me?`<span><i style="background:#878787"></i>Media de ${me.n===1?'la campaña anterior':'las '+me.n+' campañas anteriores'}</span>`:'');
+  const kNom=`Campaña ${y} hasta el mes ${ult} (${etq(ult-1)})`;
+  $('evKpi').innerHTML=`<div class="kpi"><b>${rcVal(cur[ult-1],u)}</b><span>${kNom}</span></div>
+    <div class="kpi"><b>${me?rcVal(me.a[ult-1],u):'—'}</b><span>Media de las anteriores al mismo mes</span></div>
+    <div class="kpi"><b>${me?rcPct(cur[ult-1],me.a[ult-1]):'—'}</b><span>Diferencia</span></div>
+    <div class="kpi"><b>${me?rcVal(me.a[nMax-1],u):'—'}</b><span>Media de la campaña completa</span></div>`;
+  const ds=[{label:`Campaña ${y}`,data:cur,borderColor:'#257de0',backgroundColor:'rgba(37,125,224,.12)',fill:'origin',borderWidth:2,pointRadius:0,pointHoverRadius:5,tension:.25,order:1}];
+  if(me) ds.push({label:'Media anteriores',data:me.a,borderColor:'#878787',backgroundColor:'rgba(135,135,135,.15)',fill:'origin',borderWidth:2,pointRadius:0,pointHoverRadius:5,tension:.25,order:2});
+  grEV=new Chart($('evGraf'),{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>it.length?`Mes ${it[0].dataIndex+1} (${etq(it[0].dataIndex)}) · ${RC_NOMBRE[t]} acumulado`:'',label:c2=>`${c2.dataset.label}: ${rcVal(c2.parsed.y,u)}`}}},
+    scales:{x:{grid:{display:false}},y:{grid:{color:'#e7e7e7'},border:{display:false},beginAtZero:true,ticks:{callback:v=>fmtNum(v,0,0)+(u==='ha'?' €/ha':' €')}}}}});
+  // Tabla de todos los cultivos de esa campaña
+  const filas=RC.cultivos.filter(k=>RC.datos[k+'|'+y]).map(k=>{
+    const ok=RC.datos[k+'|'+y], uk=rcUnidadEv(k,y), n=Math.max(12,...RC.campanas.map(x=>RC.datos[k+'|'+x]?.ultMes||0));
+    const a=rcAcum(k,y,t,ok.ultMes,uk), m=rcMedia(k,y,t,n,uk);
+    return `<tr${k===c?' style="background:#eef6ee"':''}><td>${esc(k)}</td><td class="n">${ok.ultMes}</td><td class="n">${rcVal(a[ok.ultMes-1],uk)}</td>
+      <td class="n">${m?rcVal(m.a[ok.ultMes-1],uk):'—'}</td><td class="n">${m?rcPct(a[ok.ultMes-1],m.a[ok.ultMes-1]):'—'}</td>
+      <td class="n">${m?rcVal(m.a[n-1],uk):'—'}</td><td class="n">${m?m.n:0}</td></tr>`; });
+  $('evTabla').innerHTML=`<table><tr><th>Cultivo · ${esc(RC_NOMBRE[t])} · campaña ${y}</th><th class="n">Meses</th><th class="n">Campaña ${y}</th><th class="n">Media anteriores (mismo mes)</th><th class="n">Diferencia</th><th class="n">Media campaña completa</th><th class="n">Nº campañas media</th></tr>${filas.join('')}</table>
+    <p class="meta">Acumulado desde el inicio de cada campaña. La media usa todas las campañas anteriores con gasto de ese cultivo. Rojo: gasta más que la media; verde: menos.</p>`;
 }
 
 // ---------------------------------------------------------------- USUARIOS
