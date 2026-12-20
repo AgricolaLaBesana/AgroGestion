@@ -100,7 +100,9 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .evEst{font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .evEst.hecho{background:#e3f1e3;color:#1e5e2a}.evEst.venc{background:#fbe3e1;color:#9b1c14}.evEst.curso{background:#fff1d6;color:#7a4a00}.evEst.fut{background:#eef0ec;color:var(--gris)}.evEst.paus{background:#eee;color:#777}
 .evFicha td{padding:3px 8px 3px 0;vertical-align:top}.evFicha td:first-child{color:var(--gris);width:150px}
-#evProds .linea{display:flex;gap:6px;align-items:center;margin-bottom:6px}#evProds .linea select{flex:2}#evProds .linea input{flex:1;max-width:140px}
+#ceProds .linea{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed var(--borde)}
+#ceProds .linea select{flex:2 1 160px}#ceProds .linea input{flex:1 1 110px;max-width:150px}#ceProds .linea .eq{flex:1 1 100%;font-size:13px;color:var(--gris)}
+.cal .ev.retr{outline:2px dashed #b3261e;outline-offset:-2px}
 .punteo .pt{display:inline-flex;align-items:center;gap:1px;border:1px solid #ddd;border-radius:4px;padding:0 3px;font-size:12px;color:#999;cursor:default}
 .punteo .pt.si{color:#1e5e2a;background:#e3f1e3;border-color:#b9d9b9;font-weight:600}
 .punteo .pt.mio{cursor:pointer;border-color:var(--verde)}
@@ -815,8 +817,10 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <div id="bloqueCeFaena">
       <div class="fila"><label>Faena<select id="ceFaena"></select></label>
         <label>Avisar con antelación (días)<input type="number" id="ceAviso" min="0" max="120" step="1" value="7"></label></div>
-      <div class="lineas"><h3>🧪 Productos (dosis por ha, opcional)</h3><div id="ceProds"></div>
-        <button type="button" class="btn sec mini" onclick="lineaEvProd()">+ Producto</button></div>
+      <div class="lineas"><h3>🧪 Materias activas (opcional)</h3>
+        <div class="meta" style="margin:-2px 0 6px">La dosis es en <b>kg de materia activa por ha</b>. El producto comercial es solo de referencia: vale cualquier producto con esa materia activa.</div>
+        <div id="ceProds"></div>
+        <button type="button" class="btn sec mini" onclick="lineaEvProd()">+ Materia activa</button></div>
     </div>
     <div class="fila" id="filaAvisoRec"></div>
     <div class="fila"><label style="flex:1 1 100%">Nota<textarea id="ceNota" rows="2" placeholder="Pedir a…, cantidad, observaciones…"></textarea></label></div>
@@ -906,7 +910,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.9 · 20/12/2026';
+const VERSION = '9.0 · 20/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2847,29 +2851,44 @@ const hoy0=()=>{ const d=new Date(); return new Date(d.getFullYear(), d.getMonth
 const fdm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
 function ocurrencia(e,y){ const a=new Date(y,e.ini_mes-1,e.ini_dia); let b=new Date(y,e.fin_mes-1,e.fin_dia); if(b<a) b=new Date(y+1,e.fin_mes-1,e.fin_dia); return {a,b,anio:y}; }
 const hechoDe=(e,anio)=>CAL.hechos.find(h=>h.evento_id===e.id && h.anio===anio);
+const antesDeCrear=(e,oc)=>{ if(!e.creado) return false; const c=new Date(e.creado); return oc.b < new Date(c.getFullYear(),c.getMonth(),c.getDate()); };
+// Un evento (faena) sin hacer se alarga hasta hoy, como mucho hasta el día antes de que empiece el del año siguiente
+function finVisible(e,oc,hoy=hoy0()){
+  if(e.recomendacion || oc.b>=hoy || hechoDe(e,oc.anio) || antesDeCrear(e,oc)) return oc.b;
+  const lim=new Date(ocurrencia(e,oc.anio+1).a.getTime()-DIA_MS); return hoy<lim?hoy:lim;
+}
+const diasRetraso=(e,oc,hoy=hoy0())=>Math.round((finVisible(e,oc,hoy)-oc.b)/DIA_MS);
 function estadoEv(e,oc,hoy=hoy0()){
   if(hechoDe(e,oc.anio)) return 'hecho';
-  if(oc.b<hoy){ const cre=e.creado?new Date(e.creado):null;   // lo que acabó antes de crear el evento no cuenta como vencido
-    if(cre && oc.b < new Date(cre.getFullYear(),cre.getMonth(),cre.getDate())) return 'pasado';
-    return ocurrencia(e,oc.anio+1).a>hoy ? 'venc' : 'pasado'; }
+  if(oc.b<hoy){ if(antesDeCrear(e,oc)) return 'pasado';   // lo que acabó antes de crear el evento no cuenta como vencido
+    return ocurrencia(e,oc.anio+1).a>hoy ? 'venc' : 'nohecho'; }
   if(oc.a<=hoy) return 'curso';
   return (oc.a-hoy)/DIA_MS <= e.aviso_dias ? 'pronto' : 'fut';
 }
-const tituloEstado=(e,oc,est)=>({hecho:()=>{ const h=hechoDe(e,oc.anio); return `✓ ${h.hecho_por_nombre}`; }, venc:()=>'Vencido sin hacer', curso:()=>'En curso',
+const tituloEstado=(e,oc,est)=>({hecho:()=>{ const h=hechoDe(e,oc.anio); return `✓ ${h.hecho_por_nombre}`; },
+  venc:()=>e.recomendacion?'Vencido sin hacer':`Retrasado ${diasRetraso(e,oc)} día${diasRetraso(e,oc)===1?'':'s'}`, nohecho:()=>'No hecho', curso:()=>'En curso',
   pronto:()=>`Empieza en ${Math.round((oc.a-hoy0())/DIA_MS)} días`, fut:()=>`Faltan ${Math.round((oc.a-hoy0())/DIA_MS)} días`, pasado:()=>'Pasado'}[est]());
-const claseEstado=est=>({hecho:'hecho',venc:'venc',curso:'curso',pronto:'curso',fut:'fut',pasado:'fut'}[est]);
+const claseEstado=est=>({hecho:'hecho',venc:'venc',curso:'curso',pronto:'curso',fut:'fut',pasado:'fut',nohecho:'venc'}[est]);
 const ambitoEv=e=>e.ambito==='cultivo'?`Cultivo ${e.cultivo}`:e.ambito==='parcela'?`Parcela ${e.parcela}`:'General';
 // Hectáreas y existencias que hacen falta para un evento con productos
 function haEvento(e,anio){ if(e.ambito==='parcela') return Number(e.parcela_ha)>0?Number(e.parcela_ha):null;
   if(e.ambito==='cultivo') return CAL.ha.get(e.cultivo+'|'+anio) || CAL.ha.get(e.cultivo+'|'+(anio-1)) || null; return null; }
+// Lo que hace falta de cada materia activa (dosis kg m.a./ha × ha) frente a la m.a. que hay en almacén en cualquier producto que la contenga
 function faltasEvento(e,anio){
   const out=[];
   for(const p of CAL.prods.filter(p=>p.evento_id===e.id)){
-    const prod=M.productos.find(x=>x.id===p.producto_id), st=CAL.stock.get(p.producto_id)||0, ha=haEvento(e,anio);
-    if(!p.dosis_ha) { out.push({p, prod, st, falta:null, txt:`${esc(prod?.nombre)}: sin dosis por ha`}); continue; }
-    if(!ha) { out.push({p, prod, st, falta:null, txt:`${esc(prod?.nombre)}: ${num(p.dosis_ha,3)} ${esc(prod?.unidad||'')}/ha · sin superficie (ha) para calcular`}); continue; }
-    const nec=p.dosis_ha*ha, falta=nec-st;
-    out.push({p, prod, st, falta: falta>0?falta:0, txt:`${esc(prod?.nombre)}: ${num(p.dosis_ha,3)} ${esc(prod?.unidad||'')}/ha × ${num(ha,2)} ha = ${num(nec,2)} · hay ${num(st,2)}${falta>0?` · <b style="color:var(--rojo)">faltan ${num(falta,2)}</b>`:' ✓'}`});
+    const ma=M.materias_activas.find(x=>x.id===p.materia_id), ref=M.productos.find(x=>x.id===p.producto_id), ha=haEvento(e,anio);
+    if(!ma){ out.push({p, falta:null, txt:`${esc(ref?.nombre||'')}: <span style="color:var(--rojo)">sin materia activa</span> (edita el evento y elígela)`}); continue; }
+    const fRef=ref?factorMA(ref.id, ma.id):null;
+    const refTxt = ref ? ` <span class="meta">(ref. ${esc(ref.nombre)}${fRef && p.dosis_ha ? ` ≈ ${num(p.dosis_ha/fRef,3)} ${esc(ref.unidad)}/ha`:''})</span>` : '';
+    const fuentes=M.producto_materias.filter(c=>c.materia_id===ma.id).map(c=>{ const st=CAL.stock.get(c.producto_id)||0, f=factorMA(c.producto_id, ma.id), pr=M.productos.find(x=>x.id===c.producto_id);
+      return {pr, st, kg: st>0 ? st*f : 0}; }).filter(x=>x.kg>0);
+    const disp=fuentes.reduce((s,x)=>s+x.kg,0);
+    const det=fuentes.length ? `<br><span class="meta">En almacén: ${fuentes.map(x=>`${esc(x.pr.nombre)} ${num(x.st,2)} ${esc(x.pr.unidad)} ≈ ${num(x.kg,2)} kg`).join(' · ')}</span>` : '';
+    if(!p.dosis_ha){ out.push({p, falta:null, txt:`<b>${esc(ma.nombre)}</b>${refTxt}: sin dosis por ha · hay ${num(disp,2)} kg m.a.${det}`}); continue; }
+    if(!ha){ out.push({p, falta:null, txt:`<b>${esc(ma.nombre)}</b>${refTxt}: ${num(p.dosis_ha,3)} kg m.a./ha · sin superficie (ha) para calcular · hay ${num(disp,2)} kg m.a.${det}`}); continue; }
+    const nec=p.dosis_ha*ha, falta=nec-disp;
+    out.push({p, falta: falta>0?falta:0, txt:`<b>${esc(ma.nombre)}</b>${refTxt}: ${num(p.dosis_ha,3)} kg m.a./ha × ${num(ha,2)} ha = ${num(nec,2)} kg m.a. · hay ${num(disp,2)} kg m.a.${falta>0?` · <b style="color:var(--rojo)">faltan ${num(falta,2)} kg m.a.</b>`:' ✓'}${det}`});
   }
   return out;
 }
@@ -2920,9 +2939,9 @@ function pintarCalendario(){
   for(let i=0;i<42;i++){
     const d=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+i);
     if(i===35 && d.getMonth()!==CAL.mes) break;
-    const del=[]; for(const e of evs) for(const yy of [d.getFullYear()-1,d.getFullYear()]){ const oc=ocurrencia(e,yy); if(d>=oc.a && d<=oc.b){ del.push({e,oc}); break; } }
+    const del=[]; for(const e of evs) for(const yy of [d.getFullYear()-1,d.getFullYear()]){ const oc=ocurrencia(e,yy); if(d>=oc.a && d<=finVisible(e,oc,hoy)){ del.push({e,oc,retr:d>oc.b}); break; } }
     h+=`<div class="${d.getMonth()!==CAL.mes?'fuera':''} ${d.getTime()===hoy.getTime()?'hoy':''}"><span class="n">${d.getDate()}</span>`
-      + del.slice(0,4).map(({e,oc})=>`<button type="button" class="ev${e.recomendacion?' rec':''}${hechoDe(e,oc.anio)?' hecho':''}" style="${estiloEv(e)}${e.activo?'':';opacity:.5'}" title="${esc(e.titulo)} · ${esc(ambitoEv(e))}" onclick="verEvento(${e.id},${oc.anio})">${e.recomendacion?'🔔 ':''}${esc(e.titulo)}</button>`).join('')
+      + del.slice(0,4).map(({e,oc,retr})=>`<button type="button" class="ev${e.recomendacion?' rec':''}${hechoDe(e,oc.anio)?' hecho':''}${retr?' retr':''}" style="${estiloEv(e)}${e.activo?'':';opacity:.5'}" title="${esc(e.titulo)} · ${esc(ambitoEv(e))}${retr?' · retrasado: sin marcar como hecho':''}" onclick="verEvento(${e.id},${oc.anio})">${retr?'⏳ ':e.recomendacion?'🔔 ':''}${esc(e.titulo)}</button>`).join('')
       + (del.length>4?`<div class="meta">+${del.length-4} más</div>`:'') + `</div>`;
   }
   $('calGrid').innerHTML=h;
@@ -2933,7 +2952,7 @@ function pintarCalendario(){
     if(est==='venc' || (oc.b>=hoy && oc.a<=lim)) filas.push({e,oc,est}); }
   filas.sort((a,b)=>a.oc.a-b.oc.a || a.e.titulo.localeCompare(b.e.titulo));
   $('calLista').innerHTML = filas.length ? filas.map(({e,oc,est})=>{ const falta=est!=='hecho' && faltasEvento(e,oc.anio).some(f=>f.falta>0);
-    return `<div class="calFila" onclick="verEvento(${e.id},${oc.anio})"><span>${fdm(oc.a)} – ${fdm(oc.b)}</span>
+    return `<div class="calFila" onclick="verEvento(${e.id},${oc.anio})"><span>${fdm(oc.a)} – ${fdm(oc.b)}${est==='venc'&&!e.recomendacion?'<br><small style="color:var(--rojo)">⏳ sigue abierto</small>':''}</span>
       <span><span class="evTag" style="${estiloEv(e)}">${TIPOS_EV[e.tipo][0]}</span> ${e.recomendacion?'🔔 ':''}<b style="font-weight:600">${esc(e.titulo)}</b>
       <span class="meta">· ${esc(ambitoEv(e))}${e.faena?' · '+esc(e.faena):''}</span>${falta?' <span title="Existencias insuficientes" style="color:var(--rojo)">⚠ faltan existencias</span>':''}</span>
       <span class="evEst ${est==='paus'?'paus':claseEstado(est)}">${est==='paus'?'Pausado':tituloEstado(e,oc,est)}</span></div>`; }).join('')
@@ -2943,7 +2962,13 @@ function pintarCalendario(){
 function verEvento(id, anio, sinScroll){
   const e=CAL.ev.find(x=>x.id===id); if(!e){ $('calFicha').style.display='none'; CAL.sel=null; return; }
   CAL.sel={id,anio}; const oc=ocurrencia(e,anio), est=e.activo?estadoEv(e,oc):'paus', h=hechoDe(e,anio);
-  const hist=CAL.hechos.filter(x=>x.evento_id===id && x.anio!==anio).sort((a,b)=>b.anio-a.anio);
+  const hoyF=hoy0(), cre=e.creado?new Date(e.creado).getFullYear():anio, hist=[];
+  for(let y=Math.max(cre-1, anio-10); y<=hoyF.getFullYear(); y++){ if(y===anio) continue; const o=ocurrencia(e,y), hh=hechoDe(e,y);
+    if(hh) hist.push({anio:y, txt:`hecho por ${esc(hh.hecho_por_nombre)} el ${new Date(hh.fecha).toLocaleDateString('es-ES')}${hh.nota?` · «${esc(hh.nota)}»`:''}`});
+    else if(o.b<hoyF && !antesDeCrear(e,o) && ocurrencia(e,y+1).a<=hoyF) hist.push({anio:y, txt:'<span style="color:var(--rojo)">no hecho</span>'}); }
+  for(const hh of CAL.hechos.filter(x=>x.evento_id===id && x.anio!==anio && !hist.some(h=>h.anio===x.anio)))
+    hist.push({anio:hh.anio, txt:`hecho por ${esc(hh.hecho_por_nombre)} el ${new Date(hh.fecha).toLocaleDateString('es-ES')}${hh.nota?` · «${esc(hh.nota)}»`:''}`});
+  hist.sort((a,b)=>b.anio-a.anio);
   const fal=faltasEvento(e,anio);
   $('calFicha').style.display='';
   $('calFicha').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
@@ -2954,13 +2979,13 @@ function verEvento(id, anio, sinScroll){
       <button class="btn sec" onclick="abrirEvento(${id})">Editar</button>
       <button class="btn sec" onclick="pausarEvento(${id},${!e.activo})">${e.activo?'⏸ Pausar':'▶ Reanudar'}</button></div></div>
     <table class="evFicha" style="margin-top:10px;font-size:14px">
-      <tr><td>Periodo</td><td>del ${fdm(oc.a)} al ${fdm(oc.b)} de ${anio}${oc.b.getFullYear()>anio?'–'+oc.b.getFullYear():''} · aviso ${e.aviso_dias} días antes</td></tr>
+      <tr><td>Periodo</td><td>del ${fdm(oc.a)} al ${fdm(oc.b)} de ${anio}${oc.b.getFullYear()>anio?'–'+oc.b.getFullYear():''} · aviso ${e.aviso_dias} días antes${est==='venc'&&!e.recomendacion?`<br><span style="color:var(--rojo)">⏳ Sin marcar como hecho: sigue abierto en el calendario (${diasRetraso(e,oc)} días de retraso) hasta que se marque o empiece el del año siguiente</span>`:''}</td></tr>
       <tr><td>Para</td><td>${esc(ambitoEv(e))}</td></tr>
       ${e.faena?`<tr><td>Faena</td><td>${esc(e.faena)}</td></tr>`:''}
-      ${fal.length?`<tr><td>Productos</td><td>${fal.map(f=>f.txt).join('<br>')}</td></tr>`:''}
+      ${fal.length?`<tr><td>Materias activas</td><td>${fal.map(f=>f.txt).join('<br>')}</td></tr>`:''}
       ${e.nota?`<tr><td>Nota</td><td style="white-space:pre-wrap">${esc(e.nota)}</td></tr>`:''}
       <tr><td>Este periodo</td><td>${h?`<span style="color:var(--verde)">✓ Hecho por <b>${esc(h.hecho_por_nombre)}</b> el ${new Date(h.fecha).toLocaleDateString('es-ES')}</span>${h.nota?` · «${esc(h.nota)}»`:''}`:`<span class="evEst ${est==='paus'?'paus':claseEstado(est)}">${est==='paus'?'Pausado':tituloEstado(e,oc,est)}</span>`}</td></tr>
-      <tr><td>Otros años</td><td>${hist.length?hist.map(x=>`${x.anio}: hecho por ${esc(x.hecho_por_nombre)} el ${new Date(x.fecha).toLocaleDateString('es-ES')}${x.nota?` · «${esc(x.nota)}»`:''}`).join('<br>'):'<span class="meta">Sin registros</span>'}</td></tr>
+      <tr><td>Otros años</td><td>${hist.length?hist.map(x=>`${x.anio}: ${x.txt}`).join('<br>'):'<span class="meta">Sin registros</span>'}</td></tr>
       ${e.diario_origen_id?`<tr><td>Creado desde</td><td><a href="#" onclick="abrirFaena(${e.diario_origen_id});return false">registro nº ${e.diario_origen_id} del Diario</a></td></tr>`:''}
     </table>`;
   if(!sinScroll) $('calFicha').scrollIntoView({behavior:'smooth', block:'nearest'});
@@ -3000,11 +3025,29 @@ function ajustarEvento(){
   const av=$('ceAviso').closest('label'); if(rec){ $('filaAvisoRec').appendChild(av); } else { $('bloqueCeFaena').querySelector('.fila').appendChild(av); }
   $('ceTit').textContent = eventoEdit ? (rec?'Editar recomendación':'Editar evento') : (rec?'Nueva recomendación':'Nuevo evento');
 }
+// kg de materia activa por unidad de producto (igual que en «Materias activas aplicadas»: cantidad × densidad × % / 100)
+function factorMA(producto_id, materia_id){ const c=M.producto_materias.find(x=>x.producto_id==producto_id && x.materia_id==materia_id); if(!c) return null;
+  const p=M.productos.find(x=>x.id==producto_id); return Number(p?.densidad||1)*Number(c.porcentaje)/100; }
+const materiaPrincipal = pid => M.producto_materias.filter(c=>c.producto_id==pid).sort((a,b)=>b.porcentaje-a.porcentaje)[0]?.materia_id || null;
 function lineaEvProd(p={}){
   const d=document.createElement('div'); d.className='linea';
-  d.innerHTML=`<select>${opciones('productos',false,'— producto —')}</select><input type="number" step="0.001" min="0" placeholder="dosis / ha"><button type="button" class="x" title="Quitar">✕</button>`;
-  d.querySelector('select').value=p.producto_id??''; d.querySelector('input').value=p.dosis_ha??'';
-  d.querySelector('button').onclick=()=>d.remove(); $('ceProds').appendChild(d);
+  const mas=M.materias_activas.filter(m=>m.activo || m.id==p.materia_id).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  d.innerHTML=`<select class="ma"><option value="">— materia activa —</option>${mas.map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select>
+    <select class="pr"></select><input type="number" step="0.001" min="0" placeholder="kg m.a. / ha"><button type="button" class="x" title="Quitar">✕</button><span class="eq"></span>`;
+  const ma=d.querySelector('.ma'), pr=d.querySelector('.pr'), ds=d.querySelector('input'), eq=d.querySelector('.eq');
+  const prods=()=>{ const mid=Number(ma.value), sel=pr.value;
+    const lista=M.productos.filter(x=>(x.activo||x.id==sel) && (!mid || M.producto_materias.some(c=>c.producto_id===x.id && c.materia_id===mid)));
+    pr.innerHTML=`<option value="">${mid?'— producto de referencia (opcional) —':'— o elige un producto —'}</option>`+lista.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
+    if(lista.some(x=>x.id==sel)) pr.value=sel; };
+  const equiv=()=>{ const mid=Number(ma.value), pid=Number(pr.value), dos=Number(ds.value);
+    if(!mid){ eq.textContent = pid ? 'Este producto no tiene materias activas: pon su composición en Maestros → Productos' : ''; return; }
+    const f=pid?factorMA(pid,mid):null, prod=M.productos.find(x=>x.id===pid);
+    eq.textContent = pid && f && dos>0 ? `≈ ${num(dos/f,3)} ${prod.unidad}/ha de ${prod.nombre}` : ''; };
+  ma.onchange=()=>{ prods(); equiv(); };
+  pr.onchange=()=>{ const pid=pr.value; if(!ma.value && pid){ const m=materiaPrincipal(Number(pid)); if(m){ ma.value=m; prods(); pr.value=pid; } } equiv(); };
+  ds.oninput=equiv;
+  ma.value=p.materia_id??''; prods(); pr.value=p.producto_id??''; ds.value=p.dosis_ha??''; equiv();
+  d.querySelector('button.x').onclick=()=>d.remove(); $('ceProds').appendChild(d);
 }
 async function abrirEvento(id, rec, pre){
   opcionesEvento(); eventoEdit=null; $('ceError').style.display='none'; $('ceProds').innerHTML='';
@@ -3038,9 +3081,11 @@ async function guardarEvento(){
   if(amb==='parcela' && !f.parcela_id) return errorEvento('Elige la parcela');
   if(!rec && !f.faena_id) return errorEvento('Elige la faena');
   if(!(f.aviso_dias>=0 && f.aviso_dias<=120)) return errorEvento('El aviso previo debe estar entre 0 y 120 días');
-  const prods=[]; if(!rec) for(const d of $('ceProds').children){ const pid=d.querySelector('select').value, ds=d.querySelector('input').value;
-    if(!pid && !ds) continue; if(!pid) return errorEvento('Elige el producto o quita la línea vacía');
-    if(ds!=='' && !(Number(ds)>0)) return errorEvento('La dosis por ha debe ser mayor que 0'); prods.push({producto_id:Number(pid), dosis_ha: ds===''?null:Number(ds)}); }
+  const prods=[]; if(!rec) for(const d of $('ceProds').children){ const mid=d.querySelector('.ma').value, pid=d.querySelector('.pr').value, ds=d.querySelector('input').value;
+    if(!mid && !pid && !ds) continue;
+    if(!mid) return errorEvento(pid ? `Elige la materia activa de ${nombreDe('productos',pid)} (o ponle su composición en Maestros → Productos)` : 'Elige la materia activa o quita la línea vacía');
+    if(ds!=='' && !(Number(ds)>0)) return errorEvento('La dosis (kg de materia activa por ha) debe ser mayor que 0');
+    prods.push({materia_id:Number(mid), producto_id: pid?Number(pid):null, dosis_ha: ds===''?null:Number(ds)}); }
   let id=eventoEdit?.id;
   if(id){ const {error}=await sb.from('eventos').update(f).eq('id',id); if(error) return fallo(error); }
   else { f.diario_origen_id=dEvento._e?._diario||null; const {data,error}=await sb.from('eventos').insert(f).select('id').single(); if(error) return fallo(error); id=data.id; }
@@ -3064,8 +3109,12 @@ function eventoDesdeDiario(){
   abrirEvento(null, false, {titulo:nombreDe('faenas',$('dfTipo').value), tipo:'tratamiento', ambito: cult?'cultivo':'parcela',
     cultivo_id:cult, parcela_id:Number($('dfParcela').value)||null, faena_id:Number($('dfTipo').value)||null,
     ini_dia:a.getDate(), ini_mes:a.getMonth()+1, fin_dia:b.getDate(), fin_mes:b.getMonth()+1, aviso_dias:7, diario_origen_id:faenaEdit.id,
-    productos:prods.map(p=>({producto_id:p.producto_id, dosis_ha: sup?Math.round(p.cantidad/sup*1000)/1000:null}))});
-  if(!sup && prods.length) toast('El registro no tiene superficie: pon a mano la dosis por ha', true);
+    productos:prods.flatMap(p=>{ const cs=M.producto_materias.filter(c=>c.producto_id===p.producto_id).sort((a,b)=>b.porcentaje-a.porcentaje);
+      if(!cs.length) return [{materia_id:null, producto_id:p.producto_id, dosis_ha:null}];
+      return cs.map(c=>({materia_id:c.materia_id, producto_id:p.producto_id, dosis_ha: sup ? Math.round(p.cantidad*factorMA(p.producto_id,c.materia_id)/sup*1000)/1000 : null})); })});
+  const sinMA=prods.filter(p=>!M.producto_materias.some(c=>c.producto_id===p.producto_id)).map(p=>nombreDe('productos',p.producto_id));
+  if(sinMA.length) toast(`${sinMA.join(', ')}: sin materias activas en Maestros → Productos → Composición; elige la materia activa a mano`, true);
+  else if(!sup && prods.length) toast('El registro no tiene superficie: pon a mano la dosis por ha', true);
 }
 
 // ---------------------------------------------------------------- USUARIOS
