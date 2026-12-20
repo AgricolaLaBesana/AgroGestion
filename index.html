@@ -79,6 +79,11 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .horas-calc{font-size:15px;padding:8px 0;color:var(--verde);font-weight:600}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
 .maqs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.punteo{display:inline-flex;gap:3px;white-space:nowrap}
+.punteo .pt{display:inline-flex;align-items:center;gap:1px;border:1px solid #ddd;border-radius:4px;padding:0 3px;font-size:12px;color:#999;cursor:default}
+.punteo .pt.si{color:#1e5e2a;background:#e3f1e3;border-color:#b9d9b9;font-weight:600}
+.punteo .pt.mio{cursor:pointer;border-color:var(--verde)}
+.punteo .pt input{width:13px;height:13px;margin:0 1px 0 0}
 .maqs .chipm{display:inline-flex;align-items:center;gap:4px;background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:3px 6px 3px 10px;font-size:14px;white-space:nowrap}
 .maqs .chipm button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:#a33;padding:0 2px}
 .maqs select{width:auto;min-width:190px}
@@ -178,6 +183,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   th,td{padding:6px}
 }
 @media print{
+  .punteo input{display:none}.punteo .pt:not(.si){display:none}.punteo .pt{border:0;padding:0 2px;background:none}
   header,aside,#velo,.no-print,.fab,#toast{display:none!important}
   main{margin:0;padding:0;max-width:none}
   body{background:#fff;font-size:12px}
@@ -603,6 +609,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <label style="max-width:220px">Día<input type="date" id="diFecha"></label>
         <button class="btn" onclick="informeDia()">Generar</button>
         <button class="btn sec" onclick="imprimir('dia','landscape')">🖨️ Imprimir</button>
+        <button class="btn sec oculto" id="btnPuntDia" onclick="puntearTodos('dia')">☑ Puntear todos</button>
       </div>
     </div>
     <div id="diHoja" class="hoja apaisado oculto"></div>
@@ -616,6 +623,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <label>Semana que se paga el viernes<select id="stViernes"></select></label>
         <button class="btn" onclick="informeTrabajador()">Generar</button>
         <button class="btn sec" onclick="imprimir('semtrab','landscape')">🖨️ Imprimir</button>
+        <button class="btn sec oculto" id="btnPuntSt" onclick="puntearTodos('semtrab')">☑ Puntear todos</button>
       </div>
     </div>
     <div id="stHoja" class="hoja apaisado oculto"></div>
@@ -672,6 +680,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       Los usuarios se crean en <b>Supabase → Authentication → Users → Add user</b> (marcar “Auto Confirm User”) y entran con rol <b>Usuario</b>.
       Para un usuario sin correo, pon como email su nombre de usuario terminado en <b>@a70.local</b> (por ejemplo <code>juan@a70.local</code>): entrará escribiendo solo <b>juan</b>.
       Aquí les pones nombre, rol y, si son trabajadores, el trabajador al que corresponden (necesario para que registren sus faenas).
+      A cada administrador que vaya a <b>puntear</b> el diario ponle su <b>nº de administrador</b> (1, 2 o 3).
     </div>
     <div id="listaUsuarios" class="tabla"></div>
   </section>
@@ -810,7 +819,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.7 · 19/12/2026';
+const VERSION = '8.8 · 20/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -831,7 +840,7 @@ const hoy = () => ymd(new Date());
 const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const ROLES = {admin:'Administrador', supervisor:'Supervisor', usuario:'Usuario'};
 
-let usuario=null, perfil=null, esAdmin=false, esStaff=false;
+let usuario=null, perfil=null, esAdmin=false, esStaff=false, miNum=null, idsPunteo={dia:[], semtrab:[]};
 const M = {};
 
 function toast(msg, err=false){
@@ -879,6 +888,7 @@ async function iniciar(){
     await sb.auth.signOut(); return;
   }
   perfil=data; esAdmin=perfil.rol==='admin'; esStaff=esAdmin||perfil.rol==='supervisor';
+  miNum = esAdmin && perfil.num_admin ? Number(perfil.num_admin) : null;
   document.body.classList.remove('sin-sesion');
   $('login').classList.add('oculto'); $('btnSalir').classList.remove('oculto'); $('btnSalir2').classList.remove('oculto');
   $('quien').textContent = `${perfil.nombre||nomUsuario(perfil.email)} · ${ROLES[perfil.rol]}`;
@@ -933,7 +943,7 @@ function verVista(v){
   if(v==='existencias') informeExistencias();
   if(v==='avisos') informeAvisos();
 }
-function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else if(vistaActual==='semtrab') informeTrabajador(); else cargarFaenas(true); contadores(); }
+function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else if(vistaActual==='semtrab') informeTrabajador(); else if(vistaActual==='dia') informeDia(); else cargarFaenas(true); contadores(); }
 async function contadores(){
   if(!esStaff) return;
   const {count} = await sb.from('diario').select('id',{count:'exact',head:true}).eq('validada',false);
@@ -988,7 +998,7 @@ const TABLAS_BORRADO = [
 const INFORMES = {
   pago:{titulo:'Pago semanal (folio vertical)', papel:190, cols:[['trabajador','Trabajador'],['total','Total €'],['horas','Horas'],
     ['d0','Sábado'],['d1','Domingo'],['d2','Lunes'],['d3','Martes'],['d4','Miércoles'],['d5','Jueves'],['d6','Viernes']]},
-  semtrab:{titulo:'Semanal por trabajador (folio apaisado)', papel:277, cols:[['registrado','Registrado por'],['verificado','Verificado'],
+  semtrab:{titulo:'Semanal por trabajador (folio apaisado)', papel:277, cols:[['registrado','Registrado por'],['verificado','Verificado'],['punteado','Punteado'],
     ['parcela','Parcela'],['faena','Faena'],['ntrab','Nº trab.'],['hini','H. inicio'],['hfin','H. fin'],['horas','Horas'],['maquinaria','Maquinaria'],
     ['producto','Producto'],['kilos','Kilos / cant.'],['salario','Salario'],['observaciones','Observaciones']]},
   costes:{titulo:'Informes de costes (folio apaisado)', papel:277, cols:[['grupo','Agrupación (parcela, cultivo…)'],['registros','Registros'],['horas','Horas'],
@@ -999,7 +1009,7 @@ const INFORMES = {
 };
 INFORMES.mensual = {titulo:'Mensual por trabajador (folio vertical)', papel:190, cols:[['dia','Día'],['hini','H. inicio'],['hfin','H. fin'],
   ['descanso','Descanso'],['horas','Total horas'],['sueldo','Sueldo día']]};
-INFORMES.dia = {titulo:'Diario de un día (folio apaisado)', papel:277, cols:[['trabajador','Trabajador'],['parcela','Parcela / cultivo'],['faena','Faena'],
+INFORMES.dia = {titulo:'Diario de un día (folio apaisado)', papel:277, cols:[['punteado','Punteado'],['trabajador','Trabajador'],['parcela','Parcela / cultivo'],['faena','Faena'],
   ['hini','H. inicio'],['hfin','H. fin'],['descanso','Desc.'],['horas','Horas'],['personas','Pers.'],['horas_persona','Horas × pers.'],['salario','Salario'],
   ['maquina','Maquinaria'],['coste_maquina','Maq. €'],['productos','Productos (plaga / motivo)'],['coste_productos','Prod. €'],['total','Total €'],
   ['observaciones','Observaciones'],['estado','Estado']]};
@@ -1500,7 +1510,7 @@ function aplicarFiltros(q){
 // Orden de la tabla del Diario (se recuerda en este navegador)
 let ordDiario={col:'fecha',asc:false};
 try{ const o=JSON.parse(localStorage.getItem('a70_ordDiario')||'null'); if(o&&o.col) ordDiario=o; }catch(e){}
-const COLS_DIARIO=[['fecha','Fecha'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
+const COLS_DIARIO=[['fecha','Fecha'],['punteado','Punteado','c'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
   ['hora_inicio','H_inicio'],['hora_fin','H_fin'],['horas','Horas','n'],['salario','Salario','n'],['campana_numero','Campaña'],
   ['observaciones','Observaciones'],['maquina','Maquinaria'],['productos','Producto']];
 function ordenarDiario(col){
@@ -1525,8 +1535,9 @@ async function cargarFaenas(reset, desde=0){
     const flecha=k=>ordDiario.col===k?(ordDiario.asc?' ▲':' ▼'):' <span style="opacity:.3">▲▼</span>';
     $('listaFaenas').innerHTML = `<div id="hojaDiario"><table><thead>
       <tr><th class="c0">${esStaff?'<input type="checkbox" id="selTodos" title="Seleccionar los pendientes cargados" onclick="selPendientes(this.checked)">':''}</th>
-      ${COLS_DIARIO.map(([k,l,t],i)=>`<th class="ord ${t||''} ${i===0?'c1':''}" onclick="ordenarDiario('${k}')">${l}${flecha(k)}</th>`).join('')}</tr>
-      <tr class="tot"><th class="c0"></th><th class="c1" id="totReg">…</th><th colspan="6"></th><th class="n" id="totHoras"></th><th class="n" id="totSal"></th><th colspan="4"></th></tr>
+      ${COLS_DIARIO.map(([k,l,t],i)=>k==='punteado'?`<th class="c" title="Administradores 1, 2 y 3 que lo han punteado${miNum?' (tú eres el '+miNum+')':''}">${l}</th>`
+        :`<th class="ord ${t||''} ${i===0?'c1':''}" onclick="ordenarDiario('${k}')">${l}${flecha(k)}</th>`).join('')}</tr>
+      <tr class="tot"><th class="c0"></th><th class="c1" id="totReg">…</th><th colspan="7"></th><th class="n" id="totHoras"></th><th class="n" id="totSal"></th><th colspan="4"></th></tr>
       </thead><tbody id="tbFaenas"></tbody></table></div>`;
     if(!data.length) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default">No hay registros con estos filtros.</td></tr>`;
   }
@@ -1575,7 +1586,7 @@ function filaDiario(f){
     + (f.importado?`<span class="ico" title="Importado (nº ${esc(f.codigo_origen)})">📥</span>`:'') + (f.borrar_solicitado?'<span class="ico" title="Marcado para borrar">🗑</span>':'');
   return `<tr id="reg_${f.id}" class="${f.validada?'':'pend'}" onclick="abrirFaena(${f.id})">
     <td class="c0" onclick="event.stopPropagation()">${esStaff&&!f.validada?`<input type="checkbox" class="selreg" value="${f.id}"> `:''}${est}</td>
-    <td class="c1">${fechaES(f.fecha)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
+    <td class="c1">${fechaES(f.fecha)}</td><td class="c">${htmlPunteo(f)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
     <td class="n">${f.tipo_trabajador==='manijero'?f.personas:''}</td>
     <td>${hora(f.hora_inicio)}</td><td>${hora(f.hora_fin)}${noche?' <span class="meta">+1</span>':''}</td>
     <td class="n">${hh(f.horas)}</td>
@@ -1647,6 +1658,34 @@ async function nuevaPlaga(selEl){
   document.querySelectorAll('#lnProd select.plaga').forEach(x=>{ const v=x.value; x.innerHTML=opcionesPlaga(Number(v)||null); x.value=v; });
   selEl.value=id; toast('Plaga / motivo añadido a la lista');
 }
+// ---- Punteo de registros por los administradores 1, 2 y 3 (cada uno solo cambia su casilla)
+function htmlPunteo(r){
+  return `<span class="punteo" onclick="event.stopPropagation()">${[1,2,3].map(n=>{ const v=!!r['punteo'+n], mio=miNum===n;
+    return `<label class="pt${v?' si':''}${mio?' mio':''}" title="Administrador ${n}${mio?' (tú)':''}: ${v?'punteado':'sin puntear'}"><input type="checkbox" data-punteo="${r.id}" data-n="${n}" ${v?'checked':''} ${mio?'':'disabled'}>${n}</label>`; }).join('')}</span>`;
+}
+function marcarPunteo(ids, n, v){
+  const set=new Set(ids.map(String));
+  document.querySelectorAll(`input[data-punteo][data-n="${n}"]`).forEach(el=>{ if(!set.has(el.dataset.punteo)) return;
+    el.checked=v; el.parentElement.classList.toggle('si', v); el.parentElement.title=`Administrador ${n} (tú): ${v?'punteado':'sin puntear'}`; });
+  for(const f of filasFaenas) if(set.has(String(f.id))) f['punteo'+n]=v;
+}
+document.addEventListener('change', async e=>{
+  const el=e.target.closest('input[data-punteo]'); if(!el) return;
+  const id=Number(el.dataset.punteo), n=Number(el.dataset.n), v=el.checked;
+  if(n!==miNum){ el.checked=!v; return; }
+  const {error}=await sb.rpc('puntear',{p_ids:[id], p_valor:v});
+  if(error){ el.checked=!v; return fallo(error); }
+  marcarPunteo([id], n, v);
+});
+async function puntearTodos(inf){
+  const ids=idsPunteo[inf]||[]; if(!miNum) return;
+  const faltan=ids.filter(id=>{ const el=document.querySelector(`input[data-punteo="${id}"][data-n="${miNum}"]`); return el && !el.checked; });
+  if(!faltan.length) return toast('Ya tienes punteados todos los registros del informe');
+  if(!confirm(`¿Puntear como administrador ${miNum} los ${faltan.length} registros del informe que aún no tienes punteados?`)) return;
+  const {error}=await sb.rpc('puntear',{p_ids:faltan, p_valor:true}); if(error) return fallo(error);
+  marcarPunteo(faltan, miNum, true); toast(`${faltan.length} registros punteados`);
+}
+
 // ---- Varias máquinas por registro: chips con × y una lista para añadir
 function htmlMaqs(ids, editable){
   ids=(ids||[]).map(Number).filter(Boolean);
@@ -2036,7 +2075,7 @@ async function informeTrabajador(){
     const sh=ok.reduce((s,r)=>s+hp(r),0), ss=ok.reduce((s,r)=>s+Number(r.salario),0);
     const ph=rows.filter(r=>!r.validada).reduce((s,r)=>s+hp(r),0);
     const fila = r=>`<tr class="${r.validada?'':'pendiente'}"><td><button class="btn sec mini no-print" style="margin-right:4px;padding:1px 6px" title="Editar este registro" onclick="abrirFaena(${r.id})">✎</button>${esc(r.creado_por_nombre)}</td>
-          <td class="c">${r.validada?'Sí':'No'}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
+          <td class="c">${r.validada?'Sí':'No'}</td><td class="c">${htmlPunteo(r)}</td><td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
           <td class="n">${r.personas}</td><td class="c">${r.hora_inicio?hora(r.hora_inicio):'—'}</td><td class="c">${r.hora_inicio?hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' <small>(+1)</small>':''):'—'}</td>
           <td class="n">${hh(hp(r))}${r.personas>1?`<br><small>${hh(r.horas)} h × ${r.personas}</small>`:''}</td><td>${esc(r.maquina)}</td><td class="pre">${esc(r.productos)}</td><td class="n pre">${esc(r.cantidades)}</td>
           <td class="n">${eur(r.salario)}</td>
@@ -2047,21 +2086,22 @@ async function informeTrabajador(){
       const v=rs.filter(r=>r.validada), dh=v.reduce((s,r)=>s+hp(r),0), ds=v.reduce((s,r)=>s+Number(r.salario),0);
       const dp=rs.filter(r=>!r.validada).reduce((s,r)=>s+hp(r),0), dpers=Math.max(...rs.map(r=>Number(r.personas||1)));
       const nd=`${DIAS[aFecha(f).getDay()]} ${fechaES(f)}`;
-      cuerpoDias += `<tr class="dia"><td colspan="13">${nd.charAt(0).toUpperCase()+nd.slice(1)} · ${rs.length} faena${rs.length>1?'s':''}</td></tr>`
+      cuerpoDias += `<tr class="dia"><td colspan="14">${nd.charAt(0).toUpperCase()+nd.slice(1)} · ${rs.length} faena${rs.length>1?'s':''}</td></tr>`
         + rs.map(fila).join('')
-        + `<tr class="subtotal"><td colspan="7">Subtotal ${nd}${t?.tipo==='manijero'?` · ${dpers} persona${dpers>1?'s':''}`:''}</td><td class="n">${hh(dh)}</td><td colspan="3"></td><td class="n">${eur(ds)}</td><td>${dp?`+ ${hh(dp)} h pendientes de validar`:''}</td></tr>`;
+        + `<tr class="subtotal"><td colspan="8">Subtotal ${nd}${t?.tipo==='manijero'?` · ${dpers} persona${dpers>1?'s':''}`:''}</td><td class="n">${hh(dh)}</td><td colspan="3"></td><td class="n">${eur(ds)}</td><td>${dp?`+ ${hh(dp)} h pendientes de validar`:''}</td></tr>`;
     }
     $('stHoja').innerHTML = cabeceraHoja(`${esc(t?.nombre)}${t?.tipo==='manijero'?' <small>(manijero)</small>':''}`,
         `Periodo: del sábado ${fechaES(sab)} al viernes ${fechaES(vie)} · Día de pago: viernes ${fechaES(vie)}`)
-      + `${tablaIni('semtrab', INFORMES.semtrab.cols.map(c=>c[0]))}<tr><th>Registrado por</th><th class="c">Verificado</th><th>Parcela</th><th>Faena</th><th class="n">Nº trab.</th>
+      + `${tablaIni('semtrab', INFORMES.semtrab.cols.map(c=>c[0]))}<tr><th>Registrado por</th><th class="c">Verificado</th><th class="c">Punteado</th><th>Parcela</th><th>Faena</th><th class="n">Nº trab.</th>
           <th class="c">H. inicio</th><th class="c">H. fin</th><th class="n">Horas</th><th>Maquinaria</th><th>Producto</th><th class="n">Kilos / cant.</th>
           <th class="n">Salario</th><th>Observaciones</th></tr>
         ${cuerpoDias}
-        <tr class="total"><td colspan="7">TOTAL (registros validados)</td><td class="n">${hh(sh)}</td><td colspan="3"></td><td class="n">${eur(ss)}</td><td></td></tr></table>`
+        <tr class="total"><td colspan="8">TOTAL (registros validados)</td><td class="n">${hh(sh)}</td><td colspan="3"></td><td class="n">${eur(ss)}</td><td></td></tr></table>`
       + (rows.length?'':'<p>No hay registros de este trabajador en la semana.</p>')
       + (ph?`<div class="firma">⚠ Registros pendientes de validar (en gris, no sumados): ${hh(ph)} h.</div>`:'')
       + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}.${t?.tipo==='manijero'?' Horas = horas × personas de la cuadrilla.':''}</div>`;
     $('stHoja').classList.remove('oculto');
+    idsPunteo.semtrab=rows.map(r=>r.id); $('btnPuntSt').classList.toggle('oculto', !miNum || !rows.length);
   }catch(e){ fallo(e); }
 }
 
@@ -2119,10 +2159,10 @@ async function informeDia(){
       T.prod+=Number(r.coste_productos||0); T.tot+=Number(r.coste_total||0); });
     const nd=`${DIAS[aFecha(f).getDay()]} ${fechaES(f)}`;
     $('diHoja').innerHTML = cabeceraHoja('Diario del '+nd, `${rows.length} registro${rows.length===1?'':'s'} · ${new Set(rows.map(r=>r.trabajador_id)).size} trabajadores`)
-      + `${tablaIni('dia', INFORMES.dia.cols.map(c=>c[0]))}<tr><th>Trabajador</th><th>Parcela / cultivo</th><th>Faena</th><th class="c">H. inicio</th><th class="c">H. fin</th>
+      + `${tablaIni('dia', INFORMES.dia.cols.map(c=>c[0]))}<tr><th class="c">Punteado</th><th>Trabajador</th><th>Parcela / cultivo</th><th>Faena</th><th class="c">H. inicio</th><th class="c">H. fin</th>
           <th class="n">Desc.</th><th class="n">Horas</th><th class="n">Pers.</th><th class="n">Horas × pers.</th><th class="n">Salario</th><th>Maquinaria</th><th class="n">Maq. €</th>
           <th>Productos (plaga / motivo)</th><th class="n">Prod. €</th><th class="n">Total €</th><th>Observaciones</th><th class="c">Estado</th></tr>
-        ${rows.map(r=>`<tr class="${r.validada?'':'pendiente'}"><td>${esc(r.trabajador)}${r.tipo_trabajador==='manijero'?' <small>(manijero)</small>':''}</td>
+        ${rows.map(r=>`<tr class="${r.validada?'':'pendiente'}"><td class="c">${htmlPunteo(r)}</td><td>${esc(r.trabajador)}${r.tipo_trabajador==='manijero'?' <small>(manijero)</small>':''}</td>
           <td>${esc(r.parcela)}${r.cultivo?'<br><small>'+esc(r.cultivo)+'</small>':''}</td><td>${esc(r.faena)}</td>
           <td class="c">${r.hora_inicio?hora(r.hora_inicio):'—'}</td><td class="c">${r.hora_inicio?hora(r.hora_fin)+(aMin(hora(r.hora_fin))<=aMin(hora(r.hora_inicio))?' <small>(+1)</small>':''):'—'}</td>
           <td class="n">${r.descanso_min?r.descanso_min+"'":''}</td><td class="n">${hh(r.horas)}</td><td class="n">${r.personas}</td><td class="n">${hh(hp(r))}</td>
@@ -2132,11 +2172,12 @@ async function informeDia(){
           <td class="n">${Number(r.coste_productos)?eur(r.coste_productos):''}</td><td class="n"><b>${eur(r.coste_total)}</b></td>
           <td>${r.peonada?'Peonada. ':''}${r.importado?'Importado. ':''}${esc(r.observaciones)}</td>
           <td class="c">${r.validada?'Validado':'Pendiente'}${r.borrar_solicitado?'<br><small>borrar</small>':''}</td></tr>`).join('')}
-        <tr class="total"><td colspan="6">TOTAL (${T.n} validados)</td><td class="n">${hh(T.horas)}</td><td></td><td class="n">${hh(T.hp)}</td><td class="n">${eur(T.sal)}</td>
+        <tr class="total"><td colspan="7">TOTAL (${T.n} validados)</td><td class="n">${hh(T.horas)}</td><td></td><td class="n">${hh(T.hp)}</td><td class="n">${eur(T.sal)}</td>
           <td></td><td class="n">${eur(T.maq)}</td><td></td><td class="n">${eur(T.prod)}</td><td class="n">${eur(T.tot)}</td><td colspan="2"></td></tr></table>`
       + (rows.length?'':'<p>No hay registros este día.</p>')
       + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Los pendientes de validar salen en gris y no se suman.</div>`;
     $('diHoja').classList.remove('oculto');
+    idsPunteo.dia=rows.map(r=>r.id); $('btnPuntDia').classList.toggle('oculto', !miNum || !rows.length);
   }catch(e){ fallo(e); }
 }
 
@@ -2710,18 +2751,23 @@ function pintarEvolucion(){
 async function cargarUsuarios(){
   const {data,error}=await sb.from('perfiles').select('*').order('email'); if(error) return fallo(error);
   const optT = sel => `<option value="">— ninguno —</option>`+M.trabajadores.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.nombre)}</option>`).join('');
-  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Trabajador</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
+  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th title="Para puntear el diario: cada administrador tiene su número">Nº administrador</th><th>Trabajador</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
     <td>${esc(nomUsuario(u.email))}</td><td><input id="un_${u.id}" value="${esc(u.nombre)}"></td>
     <td><select id="ur_${u.id}">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.rol===k?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><select id="uk_${u.id}" style="width:auto"><option value="">—</option>${[1,2,3].map(n=>`<option value="${n}" ${u.num_admin==n?'selected':''}>Administrador ${n}</option>`).join('')}</select></td>
     <td><select id="ut_${u.id}">${optT(u.trabajador_id)}</select></td>
     <td class="c"><input type="checkbox" id="ua_${u.id}" ${u.activo?'checked':''}></td>
     <td><button class="btn sec mini" onclick="guardarUsuario('${u.id}')">Guardar</button></td></tr>`).join('')}</table>`;
 }
 async function guardarUsuario(id){
-  const fila={nombre:$('un_'+id).value.trim(), rol:$('ur_'+id).value, trabajador_id:$('ut_'+id).value?Number($('ut_'+id).value):null, activo:$('ua_'+id).checked};
+  const fila={nombre:$('un_'+id).value.trim(), rol:$('ur_'+id).value, trabajador_id:$('ut_'+id).value?Number($('ut_'+id).value):null, activo:$('ua_'+id).checked,
+    num_admin:$('uk_'+id).value?Number($('uk_'+id).value):null};
+  if(fila.num_admin && fila.rol!=='admin') return toast('El nº de administrador solo se puede poner a usuarios con rol Administrador', true);
   if(id===usuario.id && (fila.rol!=='admin'||!fila.activo)) return toast('No puedes quitarte a ti mismo el rol de administrador', true);
   if(fila.rol==='usuario' && !fila.trabajador_id) toast('Aviso: un Usuario sin trabajador vinculado no podrá registrar faenas', true);
-  const {error}=await sb.from('perfiles').update(fila).eq('id',id); if(error) return fallo(error);
+  const {error}=await sb.from('perfiles').update(fila).eq('id',id);
+  if(error) return /num_admin/.test(error.message||'') ? toast(`El Administrador ${fila.num_admin} ya está asignado a otro usuario`, true) : fallo(error);
+  if(id===usuario.id){ perfil.num_admin=fila.num_admin; miNum=fila.num_admin; }
   toast('Usuario actualizado');
 }
 
