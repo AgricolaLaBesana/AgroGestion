@@ -395,6 +395,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label style="flex:0 1 130px">Campaña<select id="ffCampana"></select></label>
       <label class="staff">Trabajador<select id="ffTrab"></select></label>
       <label>Parcela<select id="ffParcela"></select></label>
+      <label>Cultivo<select id="ffCultivo"></select></label>
       <label>Faena<select id="ffFaena"></select></label>
       <label>Producto<select id="ffProducto"></select></label>
       <label style="flex:0 1 200px">Estado<select id="ffEstado">
@@ -919,7 +920,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.1 · 20/12/2026';
+const VERSION = '9.2 · 20/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1171,7 +1172,7 @@ function rellenarSelects(){
   $('ffParcela').innerHTML=opciones('parcelas',true,'Todas'); $('fiParcela').innerHTML=opciones('parcelas',true,'Todas');
   $('fiCultivo').innerHTML=opciones('cultivos',true,'Todos');
   $('ffTrab').innerHTML=opciones('trabajadores',true,'Todos');
-  $('ffFaena').innerHTML=opciones('faenas',true,'Todas'); $('ffProducto').innerHTML=opciones('productos',true,'Todos');
+  $('ffFaena').innerHTML=opciones('faenas',true,'Todas'); $('ffCultivo').innerHTML=opciones('cultivos',true,'Todos'); $('ffProducto').innerHTML=opciones('productos',true,'Todos');
   $('cmNuevaParcela').innerHTML=opciones('parcelas',false,'— elige parcela —'); $('cmNuevaFaena').innerHTML=opciones('faenas',false,'— elige faena —');
   $('cmAnadirMaq').innerHTML=opciones('maquinas',false,'— elige máquina —'); $('cmQuitarMaq').innerHTML=opciones('maquinas',false,'— máquina actual —'); $('cmPorMaq').innerHTML=opciones('maquinas',false,'— máquina nueva —');
   for(const id of ['rvTrab','dtTrab','fiTrab']) $(id).innerHTML=opciones('trabajadores',true,'Todos');
@@ -1601,7 +1602,7 @@ let pagina=0; const TAM=100; let filasFaenas=[]; let offsetDiario=0, totalFiltro
 // Filtros del Diario como objeto (sirve para la tabla, los totales y los filtros progresivos)
 function filtrosDiario(){
   const p={desde:vf('ffDesde'), hasta:vf('ffHasta'), campana:vf('ffCampana'), trabajador_id:esStaff?vf('ffTrab'):null,
-           parcela_id:vf('ffParcela'), faena_id:vf('ffFaena'), producto_id:vf('ffProducto'), ...estadoP($('ffEstado').value)};
+           parcela_id:vf('ffParcela'), cultivo_id:vf('ffCultivo'), faena_id:vf('ffFaena'), producto_id:vf('ffProducto'), ...estadoP($('ffEstado').value)};
   for(const k in p) if(p[k]==null) delete p[k];
   return p;
 }
@@ -1609,7 +1610,7 @@ function aplicarFiltros(q){
   const p=filtrosDiario();
   if(p.desde) q=q.gte('fecha',p.desde); if(p.hasta) q=q.lte('fecha',p.hasta);
   if(p.campana) q=q.eq('campana_numero',p.campana);
-  for(const k of ['trabajador_id','parcela_id','faena_id']) if(p[k]) q=q.eq(k,p[k]);
+  for(const k of ['trabajador_id','parcela_id','cultivo_id','faena_id']) if(p[k]) q=q.eq(k,p[k]);
   if(p.producto_id) q=q.contains('producto_ids',[Number(p.producto_id)]);
   if(p.validada!==undefined) q=q.eq('validada',p.validada); if(p.borrar) q=q.eq('borrar_solicitado',true);
   return q;
@@ -2633,7 +2634,7 @@ function facetas(rows, dims, sel){
 }
 const rangoAnio = (x,campo,y) => y ? x.gte(campo,y+'-01-01').lte(campo,y+'-12-31') : x;
 const PROG={
-  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado'],
+  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',cultivo_id:'ffCultivo',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado'],
              base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),campana:vf('ffCampana'),...estadoP($('ffEstado').value)})},
   revision: {dims:{trabajador_id:'rvTrab',parcela_id:'rvParcela'}, otros:['rvDesde','rvHasta'],
              base:()=>({desde:vf('rvDesde'),hasta:vf('rvHasta'),validada:false})},
