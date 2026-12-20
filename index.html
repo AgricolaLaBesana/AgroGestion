@@ -78,6 +78,7 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .aviso{color:var(--tierra);font-size:13px}
 .horas-calc{font-size:15px;padding:8px 0;color:var(--verde);font-weight:600}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
+body:not(.modo-masivo) #barraMasiva{display:none!important}
 .maqs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .punteo{display:inline-flex;gap:3px;white-space:nowrap}
 .calAviso{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;padding:8px 12px;border-radius:8px;background:#fff4e0;color:#7a4a00;margin-bottom:10px}
@@ -241,6 +242,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </div>
   <button data-v="inicio" class="admin">🏠 Resumen por cultivo</button>
   <button data-v="faenas" class="on">📋 <span id="mnFaenas">Diario</span></button>
+  <button data-v="masivo" class="admin">🔁 Diario · Cambios masivos</button>
   <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
   <button data-v="calendario" class="admin">📅 Calendario<span id="bdgCal" class="badge oculto"></span></button>
   <div class="grupo staff">Compras y existencias</div>
@@ -407,14 +409,21 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button class="btn sec mini" onclick="irInicioDiario()" title="Primeros 100 registros del filtro">⏮ Ir al inicio</button>
       <button class="btn sec mini" onclick="irFinalDiario()" title="Últimos 100 registros del filtro">Ir al final ⏭</button>
     </div>
-    <div class="staff card" id="barraMasiva" style="padding:8px 12px;margin-bottom:10px">
+    <div class="admin card" id="barraMasiva" style="padding:8px 12px;margin-bottom:10px">
+      <div style="margin-bottom:6px"><b>Registros del filtro actual: <span id="nFiltro">…</span></b>
+        <small class="meta"> · Los cambios se aplican a todos ellos y quedan punteados solo por ti</small></div>
       <div class="fila" style="align-items:flex-end;gap:8px 14px">
-        <div style="flex:0 0 auto;align-self:center"><b>Registros del filtro actual: <span id="nFiltro">…</span></b><br>
-          <small class="meta">Los cambios se aplican a todos ellos</small></div>
         <label style="flex:1 1 180px">Nueva parcela<select id="cmNuevaParcela"></select></label>
         <button class="btn sec" onclick="cambioMasivo('parcela')">Cambiar parcela</button>
         <label style="flex:1 1 180px">Nueva faena<select id="cmNuevaFaena"></select></label>
         <button class="btn sec" onclick="cambioMasivo('faena')">Cambiar faena</button>
+      </div>
+      <div class="fila" style="align-items:flex-end;gap:8px 14px;margin-top:6px;padding-top:8px;border-top:1px dashed var(--borde)">
+        <label style="flex:1 1 180px">🚜 Añadir máquina o apero<select id="cmAnadirMaq"></select></label>
+        <button class="btn sec" onclick="maquinaMasiva(false)">Añadir a todos</button>
+        <label style="flex:1 1 160px">Sustituir<select id="cmQuitarMaq"></select></label>
+        <label style="flex:1 1 160px">por<select id="cmPorMaq"></select></label>
+        <button class="btn sec" onclick="maquinaMasiva(true)">Sustituir</button>
       </div>
     </div>
     <div id="kpiFaenas" class="kpis"></div>
@@ -910,7 +919,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.0 · 20/12/2026';
+const VERSION = '9.1 · 20/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1017,8 +1026,12 @@ function verVista(v){
   vistaActual=v;
   document.body.classList.remove('menu-abierto');
   document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
-  document.querySelectorAll('.vista').forEach(s=>s.classList.toggle('oculto', s.id!=='v-'+v));
-  if(v==='faenas') cargarFaenas(true);
+  const sec = v==='masivo' ? 'faenas' : v;   // «Diario · Cambios masivos» usa la pantalla del Diario con la barra de cambios
+  document.body.classList.toggle('modo-masivo', v==='masivo' && esAdmin);
+  $('titFaenas').textContent = v==='masivo' ? 'Diario · Cambios masivos' : (esStaff ? 'Diario' : $('titFaenas').textContent);
+  document.querySelectorAll('.vista').forEach(s=>s.classList.toggle('oculto', s.id!=='v-'+sec));
+  if(sec==='faenas') cargarFaenas(true);
+  if(v==='masivo') progresivo('faenas');
   if(v==='inicio') cargarInicio();
   if(v==='sincamp'){ if(!$('scAnio').options.length){ const y=new Date().getFullYear();
       $('scAnio').innerHTML=[...new Set([y+1,y,y-1,y-2,y-3,...M.campanas.map(c=>c.numero)])].sort((a,b)=>b-a).map(a=>`<option value="${a}" ${a===y?'selected':''}>${a}</option>`).join(''); }
@@ -1160,6 +1173,7 @@ function rellenarSelects(){
   $('ffTrab').innerHTML=opciones('trabajadores',true,'Todos');
   $('ffFaena').innerHTML=opciones('faenas',true,'Todas'); $('ffProducto').innerHTML=opciones('productos',true,'Todos');
   $('cmNuevaParcela').innerHTML=opciones('parcelas',false,'— elige parcela —'); $('cmNuevaFaena').innerHTML=opciones('faenas',false,'— elige faena —');
+  $('cmAnadirMaq').innerHTML=opciones('maquinas',false,'— elige máquina —'); $('cmQuitarMaq').innerHTML=opciones('maquinas',false,'— máquina actual —'); $('cmPorMaq').innerHTML=opciones('maquinas',false,'— máquina nueva —');
   for(const id of ['rvTrab','dtTrab','fiTrab']) $(id).innerHTML=opciones('trabajadores',true,'Todos');
   for(const id of ['rvParcela','dtParcela','cpParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
   for(const id of ['dtCultivo','cpCultivo']) $(id).innerHTML=opciones('cultivos',true,'Todos');
@@ -1672,6 +1686,27 @@ async function cambioMasivo(tipo){
   sel.value='';
   await progresivo('faenas'); await cargarFaenas(true); contadores();
   toast(`${tipo==='parcela'?'Parcela':'Faena'} cambiada en ${num(r.data,0)} registros`);
+}
+async function maquinaMasiva(sustituir){
+  const nueva = sustituir ? $('cmPorMaq') : $('cmAnadirMaq'), vieja=$('cmQuitarMaq');
+  if(sustituir && !vieja.value) return toast('Elige la máquina que quieres sustituir', true);
+  if(!nueva.value) return toast(sustituir?'Elige la máquina nueva':'Elige la máquina que quieres añadir', true);
+  if(sustituir && vieja.value===nueva.value) return toast('Elige dos máquinas distintas', true);
+  const p=filtrosDiario();
+  const {data,error}=await sb.rpc('totales_diario',{p}); if(error) return fallo(error);
+  const n=Number(data?.[0]?.registros||0); if(!n) return toast('No hay registros con el filtro actual', true);
+  const nn=nueva.selectedOptions[0].text, nv=sustituir?vieja.selectedOptions[0].text:'';
+  const filtros=Object.keys(p).filter(k=>k!=='campana').length;
+  if(!confirm((sustituir ? `¿Sustituir «${nv}» por «${nn}» en los registros del filtro actual que la tengan (de ${num(n,0)})?`
+                         : `¿Añadir «${nn}» a los ${num(n,0)} registros del filtro actual?\n\nSe suma a la maquinaria que ya tengan; los de manijeros y los que ya la tienen no cambian.`)
+      + '\n\nEl coste de maquinaria se recalcula y quedan punteados solo por ti.'
+      + (!filtros?'\n\n⚠ No has filtrado por fechas, trabajador, parcela, faena ni producto.':''))) return;
+  if(n>500 && !confirm(`Son ${num(n,0)} registros. ¿Seguro?`)) return;
+  const r=await sb.rpc('maquinas_diario_masivo',{p, p_anadir:Number(nueva.value), p_quitar: sustituir?Number(vieja.value):null});
+  if(r.error) return fallo(r.error);
+  nueva.value=''; if(sustituir) vieja.value='';
+  await cargarFaenas(true); contadores();
+  toast(sustituir ? `«${nv}» sustituida por «${nn}» en ${num(r.data,0)} registros` : `«${nn}» añadida a ${num(r.data,0)} registros`);
 }
 function filaDiario(f){
   const noche = f.hora_inicio && f.hora_fin && aMin(f.hora_fin)<=aMin(f.hora_inicio);
