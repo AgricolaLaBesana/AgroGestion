@@ -78,6 +78,11 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .aviso{color:var(--tierra);font-size:13px}
 .horas-calc{font-size:15px;padding:8px 0;color:var(--verde);font-weight:600}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
+.maqs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.maqs .chipm{display:inline-flex;align-items:center;gap:4px;background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:3px 6px 3px 10px;font-size:14px;white-space:nowrap}
+.maqs .chipm button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:#a33;padding:0 2px}
+.maqs select{width:auto;min-width:190px}
+td .maqs{min-width:180px}td .maqs select{min-width:120px;font-size:13px}td .maqs .chipm{font-size:12px}
 .linea{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}
 .linea{flex-wrap:wrap}
 .linea select{flex:3 1 150px}.linea input{flex:1 1 70px;min-width:70px}.linea select.plaga{flex:2 1 140px}.linea .masPlaga{flex:0 0 auto;padding:4px 9px}
@@ -630,6 +635,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
           <option value="parcela">Parcela</option><option value="cultivo">Cultivo</option>
           <option value="parcela_cultivo">Parcela + cultivo</option><option value="faena">Tipo de faena</option>
           <option value="grupo">Grupo de faena</option><option value="mes">Mes</option><option value="campana">Campaña (año)</option><option value="trabajador">Trabajador</option>
+          <option value="maquina">Máquina / apero</option>
           <option value="productos">Productos aplicados (cuaderno)</option>
         </select></label>
       <button class="btn" onclick="generarInforme()">Generar</button>
@@ -703,8 +709,9 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <div id="dfCampana" class="meta" style="margin-top:-4px"></div>
     <div class="lineas">
       <div id="bloqueMaq">
-        <h3>🚜 Maquinaria</h3>
-        <select id="dfMaq"></select>
+        <h3>🚜 Maquinaria y aperos</h3>
+        <div id="dfMaqs" class="maqs"></div>
+        <div class="meta" style="margin-top:4px">Puedes poner varias (p. ej. tractor + grada). Todas cuentan las horas del registro.</div>
       </div>
       <h3>🧪 Productos</h3><div id="lnProd"></div>
       <button type="button" class="btn sec mini" onclick="addProducto()">+ Producto</button>
@@ -803,7 +810,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.6 · 18/12/2026';
+const VERSION = '8.7 · 19/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1214,7 +1221,7 @@ function irCrearCampana(pid, n){
 // ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
 const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
   'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
-  'campanas','diario','diario_productos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
+  'campanas','diario','diario_productos','diario_maquinas','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
 const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
 function cargarScript(url){ return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=url; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+url)); document.head.appendChild(s); }); }
 const reFecha=/^\d{4}-\d{2}-\d{2}$/, reMarca=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -1640,6 +1647,22 @@ async function nuevaPlaga(selEl){
   document.querySelectorAll('#lnProd select.plaga').forEach(x=>{ const v=x.value; x.innerHTML=opcionesPlaga(Number(v)||null); x.value=v; });
   selEl.value=id; toast('Plaga / motivo añadido a la lista');
 }
+// ---- Varias máquinas por registro: chips con × y una lista para añadir
+function htmlMaqs(ids, editable){
+  ids=(ids||[]).map(Number).filter(Boolean);
+  const chips=ids.map(id=>`<span class="chipm" data-id="${id}">${esc(nombreDe('maquinas',id))}${editable?`<button type="button" title="Quitar" data-quitar="${id}">×</button>`:''}</span>`).join('');
+  const ops=M.maquinas.filter(m=>m.activo && !ids.includes(m.id)).map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('');
+  return chips + (editable && ops ? `<select data-anadir><option value="">${ids.length?'+ añadir otra':'+ añadir máquina o apero'}</option>${ops}</select>` : (!ids.length?'<span class="meta">(sin maquinaria)</span>':''));
+}
+function pintarMaqs(cont, ids, editable){ cont.dataset.ids=JSON.stringify((ids||[]).map(Number).filter(Boolean)); cont.dataset.editable=editable?'1':''; cont.innerHTML=htmlMaqs(ids, editable); }
+function leerMaqs(cont){ try{ return JSON.parse(cont.dataset.ids||'[]'); }catch(e){ return []; } }
+function cambiarMaqs(cont, ids){ pintarMaqs(cont, ids, !!cont.dataset.editable); cont.dispatchEvent(new Event('change',{bubbles:true})); }
+document.addEventListener('click', e=>{ const b=e.target.closest('.maqs [data-quitar]'); if(!b) return;
+  const cont=b.closest('.maqs'); cambiarMaqs(cont, leerMaqs(cont).filter(i=>i!==Number(b.dataset.quitar))); });
+document.addEventListener('change', e=>{ const sel=e.target.closest('.maqs select[data-anadir]'); if(!sel || !sel.value) return;
+  e.stopPropagation(); const cont=sel.closest('.maqs'); cambiarMaqs(cont, [...leerMaqs(cont), Number(sel.value)]); }, true);
+function costeMaqs(ids, fecha){ let eh=0, falta=false; for(const id of ids){ const tm=vigente(M.tarifas_maquina,'maquina_id',id,fecha); if(tm) eh+=Number(tm.euros_hora); else falta=true; } return {eh, falta}; }
+
 function leerProductos(){
   const out=[];
   for(const d of $('lnProd').children){
@@ -1657,7 +1680,7 @@ function recalcular(){
   if(imp) return recalcularImportado(t, fecha);
   $('lbPersonas').classList.toggle('oculto', !manijero);
   $('bloqueMaq').classList.toggle('oculto', manijero);
-  if(manijero) $('dfMaq').value='';
+  if(manijero && leerMaqs($('dfMaqs')).length) pintarMaqs($('dfMaqs'), [], true);
   const ph=peonadaHoras(fecha);
   $('lbPeonada').textContent = `Peonada (${hh(ph)} h)`;
   const peon=$('dfPeonada').checked;
@@ -1691,8 +1714,7 @@ function recalcular(){
   const tt=vigente(M.tarifas_trabajador,'trabajador_id',t.id,fecha);
   let total=0, faltan=[];
   if(tt) total+=h*pers*tt.euros_hora; else faltan.push('trabajador');
-  const maq=$('dfMaq').value;
-  if(maq){ const tm=vigente(M.tarifas_maquina,'maquina_id',maq,fecha); if(tm) total+=h*tm.euros_hora; else faltan.push('máquina'); }
+  const cm=costeMaqs(manijero?[]:leerMaqs($('dfMaqs')), fecha); total+=h*cm.eh; if(cm.falta) faltan.push('máquina');
   const avisos=[];
   for(const d of $('lnProd').children){ const id=d.querySelector('select').value; if(!id) continue;
     const ex=(M.existencias||[]).find(e=>e.producto_id==id), q=Number(d.querySelector('input').value)||0;
@@ -1716,7 +1738,7 @@ function cultivoDeCampana(){
 }
 ['dfFecha','dfParcela'].forEach(id=>$(id).addEventListener('change', ()=>{ cultivoDeCampana(); recalcular(); }));
 $('dfPlus').addEventListener('input', ()=>{ $('dfPlus').dataset.tocado='1'; });
-['dfFecha','dfTrab','dfPersonas','dfIni','dfFin','dfDesc','dfPeonada','dfMaq','dfParcela','dfPlus'].forEach(id=>{
+['dfFecha','dfTrab','dfPersonas','dfIni','dfFin','dfDesc','dfPeonada','dfMaqs','dfParcela','dfPlus'].forEach(id=>{
   $(id).addEventListener('input',recalcular); $(id).addEventListener('change',recalcular);
 });
 
@@ -1727,16 +1749,16 @@ async function abrirFaena(id){
   $('dfTipo').innerHTML=opciones('faenas',false,'— faena —');
   $('dfParcela').innerHTML=opciones('parcelas',false,'— parcela —');
   $('dfCultivo').innerHTML=opciones('cultivos',false,'(sin cultivo)');
-  $('dfMaq').innerHTML=opciones('maquinas',false,'(sin maquinaria)');
-  let f={fecha:hoy(), trabajador_id: esStaff?'':perfil.trabajador_id, personas:1, peonada:false};
+  let f={fecha:hoy(), trabajador_id: esStaff?'':perfil.trabajador_id, personas:1, peonada:false}, maqIds=[];
   if(id){
-    const [a,b] = await Promise.all([
+    const [a,b,c] = await Promise.all([
       sb.from('diario').select('*').eq('id',id).single(),
-      sb.from('diario_productos').select('*').eq('diario_id',id).order('id')]);
-    if(a.error||b.error) return fallo(a.error||b.error);
-    f=faenaEdit=a.data;
+      sb.from('diario_productos').select('*').eq('diario_id',id).order('id'),
+      sb.from('diario_maquinas').select('maquina_id').eq('diario_id',id).order('id')]);
+    if(a.error||b.error||c.error) return fallo(a.error||b.error||c.error);
+    f=faenaEdit=a.data; maqIds=c.data.map(x=>x.maquina_id);
     for(const [sel,t,k] of [['dfTrab','trabajadores','trabajador_id'],['dfTipo','faenas','faena_id'],
-        ['dfParcela','parcelas','parcela_id'],['dfCultivo','cultivos','cultivo_id'],['dfMaq','maquinas','maquina_id']]){
+        ['dfParcela','parcelas','parcela_id'],['dfCultivo','cultivos','cultivo_id']]){
       if(f[k] && !$(sel).querySelector(`option[value="${f[k]}"]`)) $(sel).insertAdjacentHTML('beforeend',`<option value="${f[k]}">${esc(nombreDe(t,f[k]))}</option>`);
     }
     lineasOrig=b.data; b.data.forEach(l=>addProducto(l));
@@ -1746,13 +1768,14 @@ async function abrirFaena(id){
   $('dfFecha').value=f.fecha; $('dfTrab').value=f.trabajador_id??''; $('dfPersonas').value=f.personas??1;
   $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
-  $('dfPeonada').checked=!!f.peonada; $('dfMaq').value=f.maquina_id??''; $('dfObs').value=f.observaciones??'';
+  $('dfPeonada').checked=!!f.peonada; $('dfObs').value=f.observaciones??'';
   $('dfDesc').value=f.descanso_min??0; $('dfCierre').value='';
   $('dfPlus').value = f.plus_manual ?? (id && f.plus_dia!=null ? f.plus_dia : ''); delete $('dfPlus').dataset.tocado;
   if(f.plus_manual!=null) $('dfPlus').dataset.tocado='1';
   const editable = f.importado ? esStaff : (esStaff || !id || !f.validada);
   document.querySelectorAll('#dFaena input, #dFaena select, #dFaena textarea').forEach(e=>e.disabled=!editable);
   $('dfTrab').disabled = !editable || !esStaff;
+  pintarMaqs($('dfMaqs'), maqIds, editable);
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
   if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada','dfDesc'].forEach(i=>$(i).disabled=true);
   $('dfGuardar').classList.toggle('oculto',!editable);
@@ -1779,8 +1802,7 @@ function recalcularImportado(t, fecha){
   $('dfCampana').textContent = cp ? '🌾 Campaña '+cp.texto : '';
   if(!esStaff) return;
   let extra=0; const faltan=[];
-  const maq=$('dfMaq').value;
-  if(maq){ const tm=vigente(M.tarifas_maquina,'maquina_id',maq,fecha); if(tm) extra+=h*tm.euros_hora; else faltan.push('máquina'); }
+  const cm=costeMaqs(leerMaqs($('dfMaqs')), fecha); extra+=h*cm.eh; if(cm.falta) faltan.push('máquina');
   for(const d of $('lnProd').children){ const id=d.querySelector('select').value; if(!id) continue;
     const ex=(M.existencias||[]).find(e=>e.producto_id==id), q=Number(d.querySelector('input').value)||0;
     const precio = ex?.pmp!=null ? Number(ex.pmp) : vigente(M.precios_producto,'producto_id',id,fecha)?.euros_unidad;
@@ -1797,7 +1819,7 @@ async function guardarFaena(){
       if(!$('dfFecha').value || !t || !$('dfTipo').value || !$('dfParcela').value) throw new Error('Fecha, trabajador, parcela y faena son obligatorios');
       p={ id:faenaEdit.id, fecha:$('dfFecha').value, trabajador_id:t.id, personas:faenaEdit.personas,
           parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, faena_id:$('dfTipo').value,
-          hora_inicio:hora(faenaEdit.hora_inicio), hora_fin:hora(faenaEdit.hora_fin), peonada:false, maquina_id:$('dfMaq').value,
+          hora_inicio:hora(faenaEdit.hora_inicio), hora_fin:hora(faenaEdit.hora_fin), peonada:false, maquinas:leerMaqs($('dfMaqs')),
           superficie_ha:$('dfSup').value, observaciones:$('dfObs').value, productos:leerProductos() };
     }catch(e){ return toast(e.message, true); }
     if(p.productos.length){
@@ -1837,7 +1859,7 @@ async function guardarFaena(){
         parcela_id:$('dfParcela').value, cultivo_id:$('dfCultivo').value, faena_id:$('dfTipo').value,
         hora_inicio:$('dfIni').value, hora_fin:$('dfPeonada').checked?'':$('dfFin').value, peonada:$('dfPeonada').checked,
         descanso_min:desc, plus_manual:plusManual,
-        maquina_id: t.tipo==='manijero' ? '' : $('dfMaq').value,
+        maquinas: t.tipo==='manijero' ? [] : leerMaqs($('dfMaqs')),
         superficie_ha:$('dfSup').value, observaciones:$('dfObs').value, productos:leerProductos() };
   }catch(e){ return toast(e.message, true); }
   if(!esStaff && (p.fecha>hoy() || p.fecha<sumarDias(hoy(),-7))) return toast('Solo puedes meter partes de hoy o de los 7 días anteriores', true);
@@ -1928,7 +1950,7 @@ function resumenParte(p){
   const h = (duracion(p.hora_inicio, fin)-(p.descanso_min||0))/60;
   const prods = p.productos.map(x=>`${nombreDe('productos',x.producto_id)} ${num(x.cantidad,3)} ${(M.productos.find(z=>z.id==x.producto_id)||{}).unidad||''}`).join(', ');
   $('parteHechos').insertAdjacentHTML('afterbegin', `<div class="card parte-ok">✅ <b>Parte guardado</b> · ${fechaES(p.fecha)} · ${esc(nombreDe('parcelas',p.parcela_id))} · ${esc(nombreDe('faenas',p.faena_id))}
-    <div class="meta">${p.hora_inicio}–${fin} · ${hh(h)} h${p.peonada?' (peonada)':''}${p.personas>1?` · ${p.personas} personas`:''}${p.maquina_id?' · 🚜 '+esc(nombreDe('maquinas',p.maquina_id)):''}${prods?' · 🧪 '+esc(prods):''}</div></div>`);
+    <div class="meta">${p.hora_inicio}–${fin} · ${hh(h)} h${p.peonada?' (peonada)':''}${p.personas>1?` · ${p.personas} personas`:''}${p.maquinas?.length?' · 🚜 '+esc(p.maquinas.map(m=>nombreDe('maquinas',m)).join(' + ')):''}${prods?' · 🧪 '+esc(prods):''}</div></div>`);
 }
 async function validarFaenaDialogo(){
   const {error}=await sb.from('diario').update({validada:!faenaEdit.validada}).eq('id',faenaEdit.id);
@@ -2140,6 +2162,19 @@ async function generarInforme(){
       $('kpiInforme').innerHTML=`<div class="kpi"><b>${rows.length}</b><span>aplicaciones</span></div><div class="kpi"><b>${eur(informe.total.coste)}</b><span>coste productos</span></div>`;
       return pintarInforme();
     }
+    if(g==='maquina'){
+      const rows = await todo(()=>filtrosInforme(sb.from('v_diario_maquinas').select('*').order('id')));
+      const m=new Map();
+      for(const r of rows){ const a=m.get(r.maquina_id)||{grupo:r.maquina, tipo:r.tipo_maquina||'', registros:0, horas:0, coste:0, sin:0};
+        a.registros++; a.horas+=Number(r.horas||0); if(r.euros_hora==null) a.sin++; else a.coste+=Number(r.coste||0); m.set(r.maquina_id,a); }
+      const filas=[...m.values()].sort((a,b)=>b.coste-a.coste||b.horas-a.horas);
+      filas.forEach(f=>{ f.eh = f.horas ? f.coste/f.horas : null; f.aviso = f.sin ? `${f.sin} reg. sin tarifa` : ''; });
+      const T={registros:filas.reduce((s,f)=>s+f.registros,0), horas:filas.reduce((s,f)=>s+f.horas,0), coste:filas.reduce((s,f)=>s+f.coste,0)};
+      informe={nombre:'informe_maquinas', cols:[['grupo','Máquina / apero'],['tipo','Tipo'],['registros','Registros','n'],['horas','Horas','n'],['eh','€/h medio','e'],['coste','Coste','e'],['aviso','Avisos']], filas, total:T};
+      $('kpiInforme').innerHTML=`<div class="kpi"><b>${filas.length}</b><span>máquinas y aperos</span></div><div class="kpi"><b>${hh(T.horas)}</b><span>horas de máquina (cada una cuenta las horas del registro)</span></div>
+        <div class="kpi"><b>${eur(T.coste)}</b><span>coste maquinaria</span></div>`;
+      return pintarInforme();
+    }
     const rows = await todo(()=>filtrosInforme(sb.from('v_diario').select('*')));
     const clave = { parcela:r=>r.parcela, cultivo:r=>r.cultivo||'(sin cultivo)', parcela_cultivo:r=>r.parcela+' · '+(r.cultivo||'(sin cultivo)'),
       faena:r=>r.faena, mes:r=>r.fecha.slice(0,7), trabajador:r=>r.trabajador, campana:r=>String(r.campana_numero), grupo:r=>r.faena_grupo||'(sin grupo)' }[g];
@@ -2299,7 +2334,7 @@ function filaRev(r){
     <td class="c"><input type="checkbox" data-k="peonada" ${r.peonada?'checked':''}></td>
     <td><input type="time" data-k="hora_fin" value="${hora(r.hora_fin)}" ${r.peonada?'disabled':''}></td>
     <td class="n" data-horas>${hh(r.horas)}</td>
-    <td><select data-k="maquina_id" ${man?'disabled':''}>${optSel('maquinas', r.maquina_id, '—')}</select></td>
+    <td><div class="maqs" data-k="maquinas" data-ids='${JSON.stringify(r.maquina_ids||[])}' data-editable="${man?'':'1'}">${htmlMaqs(r.maquina_ids, !man)}</div></td>
     <td class="pre">${esc(prods)} <button class="btn sec mini" title="Abrir formulario completo" onclick="abrirFaena(${r.id})">✎</button></td>
     <td><input data-k="observaciones" value="${esc(r.observaciones)}"></td>
     <td>${r.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente</span>'}${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}
@@ -2323,7 +2358,7 @@ function ajustarFilaRev(tr){
   const g=k=>tr.querySelector(`[data-k="${k}"]`);
   const t=M.trabajadores.find(x=>x.id==g('trabajador_id').value), man=t?.tipo==='manijero';
   g('personas').disabled=!man; if(!man) g('personas').value=1;
-  g('maquina_id').disabled=man; if(man) g('maquina_id').value='';
+  if(man === !!g('maquinas').dataset.editable) pintarMaqs(g('maquinas'), man?[]:leerMaqs(g('maquinas')), !man);
   const peon=g('peonada').checked; g('hora_fin').disabled=peon;
   if(peon && g('hora_inicio').value) g('hora_fin').value=minAHora(aMin(g('hora_inicio').value)+Math.round(peonadaHoras(g('fecha').value||hoy())*60));
   const d=duracion(g('hora_inicio').value, g('hora_fin').value);
@@ -2349,7 +2384,7 @@ async function guardarFilaRev(id){
   const p={ id, fecha:g('fecha').value, trabajador_id:Number(g('trabajador_id').value), personas: t?.tipo==='manijero' ? parseInt(g('personas').value,10)||1 : 1,
     parcela_id:g('parcela_id').value, cultivo_id:g('cultivo_id').value, faena_id:g('faena_id').value,
     hora_inicio:g('hora_inicio').value, hora_fin:g('peonada').checked?'':g('hora_fin').value, peonada:g('peonada').checked,
-    maquina_id: t?.tipo==='manijero' ? '' : g('maquina_id').value, observaciones:g('observaciones').value,
+    maquinas: t?.tipo==='manijero' ? [] : leerMaqs(g('maquinas')), observaciones:g('observaciones').value,
     superficie_ha: rev.filas.find(r=>r.id===id)?.superficie_ha ?? '' };   // sin "productos": se conservan
   const {error}=await sb.rpc('guardar_diario',{p});
   if(error){ fallo(error); return false; }
