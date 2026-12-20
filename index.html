@@ -80,6 +80,27 @@ h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
 .lineas h3{font-size:15px;margin:14px 0 6px;color:var(--verde)}
 .maqs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .punteo{display:inline-flex;gap:3px;white-space:nowrap}
+.calAviso{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;padding:8px 12px;border-radius:8px;background:#fff4e0;color:#7a4a00;margin-bottom:10px}
+.calAviso.ok{background:var(--claro);color:var(--verde)}
+.calBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.calTipo{font-size:13px;padding:3px 10px;border-radius:14px;border:1px solid var(--borde);background:#fff;cursor:pointer;color:var(--gris)}
+.calTipo.on{color:var(--txt);border-color:var(--txt)}
+.calTipo i,.evTag i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--borde);border-left:1px solid var(--borde);background:#fff}
+.cal>div{border-right:1px solid var(--borde);border-bottom:1px solid var(--borde);min-height:86px;padding:3px;font-size:12px;overflow:hidden}
+.cal .h{min-height:auto;text-align:center;color:var(--gris);background:var(--claro);padding:4px;font-weight:600}
+.cal .fuera{background:#f4f5f1;color:#aaa}
+.cal .hoy .n{background:var(--verde);color:#fff;border-radius:9px;padding:0 6px}
+.cal .ev{display:block;width:100%;text-align:left;border:0;border-radius:3px;padding:1px 4px;margin-top:2px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cal .ev.rec{border:1px dashed currentColor;background:#fff!important}
+.cal .ev.hecho{text-decoration:line-through;opacity:.55}
+.calFila{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--borde);font-size:14px;cursor:pointer;background:#fff}
+.calFila:hover{background:#fafbf8}
+.evTag{font-size:12px;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.evEst{font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.evEst.hecho{background:#e3f1e3;color:#1e5e2a}.evEst.venc{background:#fbe3e1;color:#9b1c14}.evEst.curso{background:#fff1d6;color:#7a4a00}.evEst.fut{background:#eef0ec;color:var(--gris)}.evEst.paus{background:#eee;color:#777}
+.evFicha td{padding:3px 8px 3px 0;vertical-align:top}.evFicha td:first-child{color:var(--gris);width:150px}
+#evProds .linea{display:flex;gap:6px;align-items:center;margin-bottom:6px}#evProds .linea select{flex:2}#evProds .linea input{flex:1;max-width:140px}
 .punteo .pt{display:inline-flex;align-items:center;gap:1px;border:1px solid #ddd;border-radius:4px;padding:0 3px;font-size:12px;color:#999;cursor:default}
 .punteo .pt.si{color:#1e5e2a;background:#e3f1e3;border-color:#b9d9b9;font-weight:600}
 .punteo .pt.mio{cursor:pointer;border-color:var(--verde)}
@@ -183,7 +204,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
   th,td{padding:6px}
 }
 @media print{
-  .punteo input{display:none}.punteo .pt:not(.si){display:none}.punteo .pt{border:0;padding:0 2px;background:none}
+  .punteo input{display:none}.punteo .pt:not(.si){display:none}
+  .cal>div{min-height:70px}.cal .ev{font-size:9px}.calFila{font-size:11px;padding:4px}.solo-print{display:block!important}.punteo .pt{border:0;padding:0 2px;background:none}
   header,aside,#velo,.no-print,.fab,#toast{display:none!important}
   main{margin:0;padding:0;max-width:none}
   body{background:#fff;font-size:12px}
@@ -218,6 +240,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <button data-v="inicio" class="admin">🏠 Resumen por cultivo</button>
   <button data-v="faenas" class="on">📋 <span id="mnFaenas">Diario</span></button>
   <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
+  <button data-v="calendario" class="admin">📅 Calendario<span id="bdgCal" class="badge oculto"></span></button>
   <div class="grupo staff">Compras y existencias</div>
   <button data-v="albaranes" class="staff">📦 Albaranes</button>
   <button data-v="facturas" class="staff">🧾 Facturas de proveedores</button>
@@ -254,6 +277,30 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button class="btn" style="width:100%">Entrar</button>
     </form>
     <p class="meta" style="text-align:center;margin-bottom:0">Versión <span class="verApp"></span></p>
+  </section>
+
+  <!-- CALENDARIO DE EVENTOS (solo administradores) -->
+  <section id="v-calendario" class="vista oculto">
+    <h2 class="tit no-print">Calendario de eventos</h2>
+    <div class="calAviso no-print" id="calAviso"></div>
+    <div class="calBar no-print"><span style="color:var(--gris)">Tipo:</span><span id="calTipos" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+      <label style="font-size:13px;display:flex;gap:4px;align-items:center;margin-left:auto"><input type="checkbox" id="calPausados" onchange="pintarCalendario()"> Ver pausados</label></div>
+    <div class="calBar no-print" style="justify-content:space-between">
+      <div style="display:flex;gap:6px;align-items:center"><button class="btn sec mini" onclick="mesCalendario(-1)" title="Mes anterior">◀</button>
+        <b id="calMes" style="min-width:150px;text-align:center"></b><button class="btn sec mini" onclick="mesCalendario(1)" title="Mes siguiente">▶</button>
+        <button class="btn sec mini" onclick="mesCalendario(0)">Hoy</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" onclick="abrirEvento(null,false)">+ Evento</button>
+        <button class="btn sec" onclick="abrirEvento(null,true)">+ Recomendación</button>
+        <button class="btn sec" onclick="imprimir('calendario','landscape')">🖨️ Imprimir</button></div>
+    </div>
+    <div id="calHoja">
+      <h3 class="solo-print" id="calMesPrint" style="display:none"></h3>
+      <div class="cal" id="calGrid"></div>
+      <div class="meta no-print" style="margin:6px 0 16px">Relleno: evento (faena). Borde discontinuo: recomendación. Tachado: hecho este año. Pulsa uno para ver su ficha.</div>
+      <h3 style="margin:14px 0 6px">Próximos eventos <span class="meta" style="font-weight:400">· próximas 8 semanas, en curso y vencidos sin hacer</span></h3>
+      <div id="calLista"></div>
+    </div>
+    <div class="card no-print" id="calFicha" style="margin-top:14px;display:none"></div>
   </section>
 
   <!-- COPIA DE SEGURIDAD -->
@@ -737,8 +784,48 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button type="button" class="btn peligro oculto" id="dfBorrar" onclick="borrarFaena()">Borrar</button>
       <button type="button" class="btn aviso-btn oculto" id="dfMarcar" onclick="marcarBorrarFaena()">Solicitar borrado</button>
       <button type="button" class="btn sec oculto" id="dfValidar" onclick="validarFaenaDialogo()">✓ Validar</button>
+      <button type="button" class="btn sec oculto" id="dfCalendario" onclick="eventoDesdeDiario()">📅 Añadir al calendario</button>
       <button type="button" class="btn sec" onclick="dFaena.close()">Cancelar</button>
       <button type="button" class="btn" id="dfGuardar" onclick="guardarFaena()">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- DIÁLOGO EVENTO / RECOMENDACIÓN -->
+<dialog id="dEvento">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="ceTit">Nuevo evento</h2>
+    <div class="fila">
+      <label>Clase<select id="ceClase" onchange="ajustarEvento()"><option value="0">Evento (faena)</option><option value="1">Recomendación (agenda)</option></select></label>
+      <label>Tipo<select id="ceTipo"></select></label>
+    </div>
+    <div class="fila"><label style="flex:1 1 100%">Título<input id="ceTitulo" maxlength="120" placeholder="Tratamiento Clareta"></label></div>
+    <div class="fila">
+      <label>Desde (día)<input type="number" id="ceIniDia" min="1" max="31" step="1" inputmode="numeric"></label>
+      <label>Mes<select id="ceIniMes"></select></label>
+      <label>Hasta (día)<input type="number" id="ceFinDia" min="1" max="31" step="1" inputmode="numeric"></label>
+      <label>Mes<select id="ceFinMes"></select></label>
+    </div>
+    <div class="meta" style="margin:-4px 0 8px">Se repite todos los años en estas fechas.</div>
+    <div class="fila">
+      <label>Para<select id="ceAmbito" onchange="ajustarEvento()"><option value="cultivo">Todo un cultivo</option><option value="parcela">Una parcela</option><option value="general">General (sin cultivo ni parcela)</option></select></label>
+      <label id="lbCeCultivo">Cultivo<select id="ceCultivo"></select></label>
+      <label id="lbCeParcela">Parcela<select id="ceParcela"></select></label>
+    </div>
+    <div id="bloqueCeFaena">
+      <div class="fila"><label>Faena<select id="ceFaena"></select></label>
+        <label>Avisar con antelación (días)<input type="number" id="ceAviso" min="0" max="120" step="1" value="7"></label></div>
+      <div class="lineas"><h3>🧪 Productos (dosis por ha, opcional)</h3><div id="ceProds"></div>
+        <button type="button" class="btn sec mini" onclick="lineaEvProd()">+ Producto</button></div>
+    </div>
+    <div class="fila" id="filaAvisoRec"></div>
+    <div class="fila"><label style="flex:1 1 100%">Nota<textarea id="ceNota" rows="2" placeholder="Pedir a…, cantidad, observaciones…"></textarea></label></div>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="ceActivo" checked style="width:auto"> Activo (desmárcalo para pausarlo sin borrarlo)</label>
+    <div id="ceError" class="aviso" style="display:none;color:var(--rojo)"></div>
+    <div class="pie">
+      <button type="button" class="btn peligro oculto" id="ceBorrar" onclick="borrarEvento()">Borrar</button>
+      <button type="button" class="btn sec" onclick="dEvento.close()">Cancelar</button>
+      <button type="button" class="btn" onclick="guardarEvento()">Guardar</button>
     </div>
   </form>
 </dialog>
@@ -819,7 +906,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '8.8 · 20/12/2026';
+const VERSION = '8.9 · 20/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -942,6 +1029,7 @@ function verVista(v){
   if(v==='ajustes') cargarAjustes();
   if(v==='existencias') informeExistencias();
   if(v==='avisos') informeAvisos();
+  if(v==='calendario') cargarCalendario();
 }
 function refrescarTrasFaena(){ if(vistaActual==='revision') cargarRevision(); else if(vistaActual==='semtrab') informeTrabajador(); else if(vistaActual==='dia') informeDia(); else cargarFaenas(true); contadores(); }
 async function contadores(){
@@ -952,6 +1040,7 @@ async function contadores(){
   const nav=av.data?.length||0; $('bdgAvisos').textContent=nav||''; $('bdgAvisos').classList.toggle('oculto', !nav);
   const bajos=(M.existencias||[]).filter(e=>e.activo && e.stock_minimo!=null && Number(e.stock)<Number(e.stock_minimo)).length;
   $('bdgStock').textContent=bajos||''; $('bdgStock').classList.toggle('oculto', !bajos);
+  if(esAdmin) contarCalendario();
   if(esAdmin){
     let total=0;
     for(const t of TABLAS_BORRADO){ const r=await sb.from(t.tabla).select('id',{count:'exact',head:true}).eq('borrar_solicitado',true); total+=r.count||0; }
@@ -1231,7 +1320,7 @@ function irCrearCampana(pid, n){
 // ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
 const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
   'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
-  'campanas','diario','diario_productos','diario_maquinas','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
+  'campanas','diario','diario_productos','diario_maquinas','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
 const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
 function cargarScript(url){ return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=url; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+url)); document.head.appendChild(s); }); }
 const reFecha=/^\d{4}-\d{2}-\d{2}$/, reMarca=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -1815,6 +1904,7 @@ async function abrirFaena(id){
   document.querySelectorAll('#dFaena input, #dFaena select, #dFaena textarea').forEach(e=>e.disabled=!editable);
   $('dfTrab').disabled = !editable || !esStaff;
   pintarMaqs($('dfMaqs'), maqIds, editable);
+  $('dfCalendario').classList.toggle('oculto', !(esAdmin && id));
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
   if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada','dfDesc'].forEach(i=>$(i).disabled=true);
   $('dfGuardar').classList.toggle('oculto',!editable);
@@ -2021,7 +2111,7 @@ function rellenarViernes(){
 const cabeceraHoja = (titulo, linea) => `<h3>${titulo}</h3><div class="periodo">${linea}</div>`;
 function imprimir(vista, orientacion){
   const hoja = $({pago:'pgHoja', semtrab:'stHoja', informes:'resInforme', detalle:'dtRes', campanas:'cpRes',
-                   existencias:'exRes', compras:'cmRes', materias:'maRes', cuaderno:'ccHoja', avisos:'avRes', mensual:'msHoja', dia:'diHoja'}[vista]);
+                   existencias:'exRes', compras:'cmRes', materias:'maRes', cuaderno:'ccHoja', avisos:'avRes', mensual:'msHoja', dia:'diHoja', calendario:'calHoja'}[vista]);
   if(hoja.classList.contains('oculto') || !hoja.innerHTML.trim()) return toast('Genera antes el informe', true);
   $('estiloPagina').textContent = `@page{size:A4 ${orientacion};margin:10mm}`;
   document.querySelectorAll('.vista').forEach(v=>v.classList.toggle('imprimible', v.id==='v-'+vista));
@@ -2745,6 +2835,237 @@ function pintarEvolucion(){
       <td class="n">${m?rcVal(m.a[n-1],uk):'—'}</td><td class="n">${m?m.n:0}</td></tr>`; });
   $('evTabla').innerHTML=`<table><tr><th>Cultivo · ${esc(RC_NOMBRE[t])} · campaña ${y}</th><th class="n">Meses</th><th class="n">Campaña ${y}</th><th class="n">Media anteriores (mismo mes)</th><th class="n">Diferencia</th><th class="n">Media campaña completa</th><th class="n">Nº campañas media</th></tr>${filas.join('')}</table>
     <p class="meta">Acumulado desde el inicio de cada campaña. La media usa todas las campañas anteriores con gasto de ese cultivo. Rojo: gasta más que la media; verde: menos.</p>`;
+}
+
+// ---------------------------------------------------------------- CALENDARIO DE EVENTOS (v8.9, solo administradores)
+const TIPOS_EV={tratamiento:['Tratamiento','#fbe6df','#7a2c12'],abonado:['Abonado','#e6f1da','#2c520c'],riego:['Riego','#e2eefa','#0c447c'],
+  compras:['Compras','#fbeed6','#6a3c06'],maquinaria:['Maquinaria','#ececec','#444'],labores:['Labores','#dcf2ea','#085041'],otros:['Otros','#efeaf8','#45307a']};
+const MESES_EV=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+let CAL={ev:[], prods:[], hechos:[], stock:new Map(), ha:new Map(), mes:null, anio:null, tipos:new Set(Object.keys(TIPOS_EV)), sel:null};
+const DIA_MS=864e5;
+const hoy0=()=>{ const d=new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const fdm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+function ocurrencia(e,y){ const a=new Date(y,e.ini_mes-1,e.ini_dia); let b=new Date(y,e.fin_mes-1,e.fin_dia); if(b<a) b=new Date(y+1,e.fin_mes-1,e.fin_dia); return {a,b,anio:y}; }
+const hechoDe=(e,anio)=>CAL.hechos.find(h=>h.evento_id===e.id && h.anio===anio);
+function estadoEv(e,oc,hoy=hoy0()){
+  if(hechoDe(e,oc.anio)) return 'hecho';
+  if(oc.b<hoy){ const cre=e.creado?new Date(e.creado):null;   // lo que acabó antes de crear el evento no cuenta como vencido
+    if(cre && oc.b < new Date(cre.getFullYear(),cre.getMonth(),cre.getDate())) return 'pasado';
+    return ocurrencia(e,oc.anio+1).a>hoy ? 'venc' : 'pasado'; }
+  if(oc.a<=hoy) return 'curso';
+  return (oc.a-hoy)/DIA_MS <= e.aviso_dias ? 'pronto' : 'fut';
+}
+const tituloEstado=(e,oc,est)=>({hecho:()=>{ const h=hechoDe(e,oc.anio); return `✓ ${h.hecho_por_nombre}`; }, venc:()=>'Vencido sin hacer', curso:()=>'En curso',
+  pronto:()=>`Empieza en ${Math.round((oc.a-hoy0())/DIA_MS)} días`, fut:()=>`Faltan ${Math.round((oc.a-hoy0())/DIA_MS)} días`, pasado:()=>'Pasado'}[est]());
+const claseEstado=est=>({hecho:'hecho',venc:'venc',curso:'curso',pronto:'curso',fut:'fut',pasado:'fut'}[est]);
+const ambitoEv=e=>e.ambito==='cultivo'?`Cultivo ${e.cultivo}`:e.ambito==='parcela'?`Parcela ${e.parcela}`:'General';
+// Hectáreas y existencias que hacen falta para un evento con productos
+function haEvento(e,anio){ if(e.ambito==='parcela') return Number(e.parcela_ha)>0?Number(e.parcela_ha):null;
+  if(e.ambito==='cultivo') return CAL.ha.get(e.cultivo+'|'+anio) || CAL.ha.get(e.cultivo+'|'+(anio-1)) || null; return null; }
+function faltasEvento(e,anio){
+  const out=[];
+  for(const p of CAL.prods.filter(p=>p.evento_id===e.id)){
+    const prod=M.productos.find(x=>x.id===p.producto_id), st=CAL.stock.get(p.producto_id)||0, ha=haEvento(e,anio);
+    if(!p.dosis_ha) { out.push({p, prod, st, falta:null, txt:`${esc(prod?.nombre)}: sin dosis por ha`}); continue; }
+    if(!ha) { out.push({p, prod, st, falta:null, txt:`${esc(prod?.nombre)}: ${num(p.dosis_ha,3)} ${esc(prod?.unidad||'')}/ha · sin superficie (ha) para calcular`}); continue; }
+    const nec=p.dosis_ha*ha, falta=nec-st;
+    out.push({p, prod, st, falta: falta>0?falta:0, txt:`${esc(prod?.nombre)}: ${num(p.dosis_ha,3)} ${esc(prod?.unidad||'')}/ha × ${num(ha,2)} ha = ${num(nec,2)} · hay ${num(st,2)}${falta>0?` · <b style="color:var(--rojo)">faltan ${num(falta,2)}</b>`:' ✓'}`});
+  }
+  return out;
+}
+async function datosCalendario(completo){
+  const [ev,he] = await Promise.all([todo(()=>sb.from('v_eventos').select('*').order('id')), todo(()=>sb.from('v_evento_hechos').select('*').order('anio'))]);
+  CAL.ev=ev; CAL.hechos=he;
+  if(completo){
+    const [pr,st,ha] = await Promise.all([todo(()=>sb.from('evento_productos').select('*').order('id')),
+      todo(()=>sb.from('v_existencias').select('producto_id,stock')), todo(()=>sb.rpc('superficie_campanas'))]);
+    CAL.prods=pr; CAL.stock=new Map(st.map(x=>[x.producto_id, Number(x.stock)])); CAL.ha=new Map(ha.map(x=>[x.cultivo+'|'+x.campana, Number(x.ha)>0?Number(x.ha):null]));
+  }
+}
+// Ocurrencias que interesan hoy: en curso, avisadas (pronto), vencidas sin hacer
+function ocurrenciasAvisables(hoy=hoy0()){
+  const out=[]; const y=hoy.getFullYear();
+  for(const e of CAL.ev.filter(e=>e.activo)) for(const yy of [y-1,y,y+1]){ const oc=ocurrencia(e,yy), est=estadoEv(e,oc,hoy);
+    if(['venc','curso','pronto'].includes(est)) out.push({e,oc,est}); }
+  return out;
+}
+async function contarCalendario(){
+  try{ await datosCalendario(false); const n=ocurrenciasAvisables().length;
+    $('bdgCal').textContent=n||''; $('bdgCal').classList.toggle('oculto', !n); }catch(e){}
+}
+async function cargarCalendario(){
+  try{
+    await datosCalendario(true);
+    if(CAL.mes==null){ const h=hoy0(); CAL.mes=h.getMonth(); CAL.anio=h.getFullYear(); }
+    pintarCalendario();
+  }catch(e){ fallo(e); }
+}
+function mesCalendario(d){ if(!d){ const h=hoy0(); CAL.mes=h.getMonth(); CAL.anio=h.getFullYear(); } else { CAL.mes+=d; if(CAL.mes<0){CAL.mes=11;CAL.anio--;} if(CAL.mes>11){CAL.mes=0;CAL.anio++;} } pintarCalendario(); }
+function tipoCal(t){ CAL.tipos.has(t)?CAL.tipos.delete(t):CAL.tipos.add(t); pintarCalendario(); }
+const estiloEv=e=>`background:${TIPOS_EV[e.tipo][1]};color:${TIPOS_EV[e.tipo][2]}`;
+function visiblesCal(){ const pa=$('calPausados').checked; return CAL.ev.filter(e=>CAL.tipos.has(e.tipo) && (pa || e.activo)); }
+function pintarCalendario(){
+  const hoy=hoy0(), evs=visiblesCal();
+  $('calTipos').innerHTML=Object.entries(TIPOS_EV).map(([k,v])=>`<button type="button" class="calTipo${CAL.tipos.has(k)?' on':''}" onclick="tipoCal('${k}')"><i style="background:${v[1]};border:1px solid ${v[2]}"></i>${v[0]}</button>`).join('');
+  // aviso
+  const av=ocurrenciasAvisables(hoy), venc=av.filter(x=>x.est==='venc').length, pron=av.length-venc;
+  const falt=av.filter(x=>x.est!=='venc' && faltasEvento(x.e,x.oc.anio).some(f=>f.falta>0)).length;
+  $('calAviso').className='calAviso no-print'+(av.length?'':' ok');
+  $('calAviso').innerHTML = av.length||falt ? `🔔 ${venc} vencido${venc===1?'':'s'} sin hacer · ${pron} en curso o empiezan pronto${falt?` · <b>${falt} con existencias insuficientes</b>`:''}` : '✓ No hay nada pendiente ni próximo';
+  // mes
+  const tit=MESES_EV[CAL.mes].charAt(0).toUpperCase()+MESES_EV[CAL.mes].slice(1)+' '+CAL.anio;
+  $('calMes').textContent=tit; $('calMesPrint').textContent='Calendario · '+tit;
+  const p=new Date(CAL.anio,CAL.mes,1), ini=new Date(CAL.anio,CAL.mes,1-((p.getDay()+6)%7));
+  let h=['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="h">${d}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+i);
+    if(i===35 && d.getMonth()!==CAL.mes) break;
+    const del=[]; for(const e of evs) for(const yy of [d.getFullYear()-1,d.getFullYear()]){ const oc=ocurrencia(e,yy); if(d>=oc.a && d<=oc.b){ del.push({e,oc}); break; } }
+    h+=`<div class="${d.getMonth()!==CAL.mes?'fuera':''} ${d.getTime()===hoy.getTime()?'hoy':''}"><span class="n">${d.getDate()}</span>`
+      + del.slice(0,4).map(({e,oc})=>`<button type="button" class="ev${e.recomendacion?' rec':''}${hechoDe(e,oc.anio)?' hecho':''}" style="${estiloEv(e)}${e.activo?'':';opacity:.5'}" title="${esc(e.titulo)} · ${esc(ambitoEv(e))}" onclick="verEvento(${e.id},${oc.anio})">${e.recomendacion?'🔔 ':''}${esc(e.titulo)}</button>`).join('')
+      + (del.length>4?`<div class="meta">+${del.length-4} más</div>`:'') + `</div>`;
+  }
+  $('calGrid').innerHTML=h;
+  // lista: próximas 8 semanas, en curso y vencidos
+  const lim=new Date(hoy.getTime()+56*DIA_MS), filas=[];
+  for(const e of evs) for(const yy of [hoy.getFullYear()-1,hoy.getFullYear(),hoy.getFullYear()+1]){
+    const oc=ocurrencia(e,yy), est=e.activo?estadoEv(e,oc,hoy):'paus';
+    if(est==='venc' || (oc.b>=hoy && oc.a<=lim)) filas.push({e,oc,est}); }
+  filas.sort((a,b)=>a.oc.a-b.oc.a || a.e.titulo.localeCompare(b.e.titulo));
+  $('calLista').innerHTML = filas.length ? filas.map(({e,oc,est})=>{ const falta=est!=='hecho' && faltasEvento(e,oc.anio).some(f=>f.falta>0);
+    return `<div class="calFila" onclick="verEvento(${e.id},${oc.anio})"><span>${fdm(oc.a)} – ${fdm(oc.b)}</span>
+      <span><span class="evTag" style="${estiloEv(e)}">${TIPOS_EV[e.tipo][0]}</span> ${e.recomendacion?'🔔 ':''}<b style="font-weight:600">${esc(e.titulo)}</b>
+      <span class="meta">· ${esc(ambitoEv(e))}${e.faena?' · '+esc(e.faena):''}</span>${falta?' <span title="Existencias insuficientes" style="color:var(--rojo)">⚠ faltan existencias</span>':''}</span>
+      <span class="evEst ${est==='paus'?'paus':claseEstado(est)}">${est==='paus'?'Pausado':tituloEstado(e,oc,est)}</span></div>`; }).join('')
+    : '<p class="meta">No hay eventos en las próximas 8 semanas.</p>';
+  if(CAL.sel) verEvento(CAL.sel.id, CAL.sel.anio, true);
+}
+function verEvento(id, anio, sinScroll){
+  const e=CAL.ev.find(x=>x.id===id); if(!e){ $('calFicha').style.display='none'; CAL.sel=null; return; }
+  CAL.sel={id,anio}; const oc=ocurrencia(e,anio), est=e.activo?estadoEv(e,oc):'paus', h=hechoDe(e,anio);
+  const hist=CAL.hechos.filter(x=>x.evento_id===id && x.anio!==anio).sort((a,b)=>b.anio-a.anio);
+  const fal=faltasEvento(e,anio);
+  $('calFicha').style.display='';
+  $('calFicha').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+    <div><span class="evTag" style="${estiloEv(e)}">${TIPOS_EV[e.tipo][0]}</span> <span class="meta">${e.recomendacion?'Recomendación':'Evento'} · se repite cada año${e.activo?'':' · <b>pausado</b>'}</span>
+      <div style="font-size:18px;font-weight:600;margin-top:4px">${e.recomendacion?'🔔 ':''}${esc(e.titulo)}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${h?`<button class="btn sec" onclick="marcarEvento(${id},${anio},false)">Desmarcar hecho</button>`:`<button class="btn" onclick="marcarEvento(${id},${anio},true)">✓ Marcar hecho (${anio})</button>`}
+      <button class="btn sec" onclick="abrirEvento(${id})">Editar</button>
+      <button class="btn sec" onclick="pausarEvento(${id},${!e.activo})">${e.activo?'⏸ Pausar':'▶ Reanudar'}</button></div></div>
+    <table class="evFicha" style="margin-top:10px;font-size:14px">
+      <tr><td>Periodo</td><td>del ${fdm(oc.a)} al ${fdm(oc.b)} de ${anio}${oc.b.getFullYear()>anio?'–'+oc.b.getFullYear():''} · aviso ${e.aviso_dias} días antes</td></tr>
+      <tr><td>Para</td><td>${esc(ambitoEv(e))}</td></tr>
+      ${e.faena?`<tr><td>Faena</td><td>${esc(e.faena)}</td></tr>`:''}
+      ${fal.length?`<tr><td>Productos</td><td>${fal.map(f=>f.txt).join('<br>')}</td></tr>`:''}
+      ${e.nota?`<tr><td>Nota</td><td style="white-space:pre-wrap">${esc(e.nota)}</td></tr>`:''}
+      <tr><td>Este periodo</td><td>${h?`<span style="color:var(--verde)">✓ Hecho por <b>${esc(h.hecho_por_nombre)}</b> el ${new Date(h.fecha).toLocaleDateString('es-ES')}</span>${h.nota?` · «${esc(h.nota)}»`:''}`:`<span class="evEst ${est==='paus'?'paus':claseEstado(est)}">${est==='paus'?'Pausado':tituloEstado(e,oc,est)}</span>`}</td></tr>
+      <tr><td>Otros años</td><td>${hist.length?hist.map(x=>`${x.anio}: hecho por ${esc(x.hecho_por_nombre)} el ${new Date(x.fecha).toLocaleDateString('es-ES')}${x.nota?` · «${esc(x.nota)}»`:''}`).join('<br>'):'<span class="meta">Sin registros</span>'}</td></tr>
+      ${e.diario_origen_id?`<tr><td>Creado desde</td><td><a href="#" onclick="abrirFaena(${e.diario_origen_id});return false">registro nº ${e.diario_origen_id} del Diario</a></td></tr>`:''}
+    </table>`;
+  if(!sinScroll) $('calFicha').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+async function marcarEvento(id, anio, hecho){
+  if(hecho){
+    const nota=prompt('Nota opcional (por ejemplo, «hecho con retraso por lluvia»):', '');
+    if(nota===null) return;
+    const {error}=await sb.from('evento_hechos').insert({evento_id:id, anio, nota:nota.trim()||null}); if(error) return fallo(error);
+  } else {
+    if(!confirm('¿Quitar la marca de hecho de este periodo?')) return;
+    const {error}=await sb.from('evento_hechos').delete().eq('evento_id',id).eq('anio',anio); if(error) return fallo(error);
+  }
+  await cargarCalendario(); contarCalendario();
+}
+async function pausarEvento(id, activo){
+  const {error}=await sb.from('eventos').update({activo}).eq('id',id); if(error) return fallo(error);
+  toast(activo?'Evento reanudado':'Evento pausado'); await cargarCalendario(); contarCalendario();
+}
+// ---- formulario
+let eventoEdit=null;
+function opcionesEvento(){
+  $('ceTipo').innerHTML=Object.entries(TIPOS_EV).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+  const ms=MESES_EV.map((m,i)=>`<option value="${i+1}">${m}</option>`).join(''); $('ceIniMes').innerHTML=ms; $('ceFinMes').innerHTML=ms;
+  const nombres=[...new Map(M.cultivos.filter(c=>c.activo).map(c=>[c.nombre, c.id])).entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+  $('ceCultivo').innerHTML='<option value="">— elige —</option>'+nombres.map(([n,id])=>`<option value="${id}">${esc(n)}</option>`).join('');
+  $('ceParcela').innerHTML=opciones('parcelas',false,'— elige —'); $('ceFaena').innerHTML=opciones('faenas',false,'— elige —');
+}
+function ajustarEvento(){
+  const rec=$('ceClase').value==='1';
+  $('bloqueCeFaena').classList.toggle('oculto', rec);
+  $('ceAmbito').querySelector('option[value=general]').disabled=!rec;
+  if(!rec && $('ceAmbito').value==='general') $('ceAmbito').value='cultivo';
+  $('lbCeCultivo').classList.toggle('oculto', $('ceAmbito').value!=='cultivo');
+  $('lbCeParcela').classList.toggle('oculto', $('ceAmbito').value!=='parcela');
+  // el aviso previo va con la faena en los eventos, y suelto en las recomendaciones
+  const av=$('ceAviso').closest('label'); if(rec){ $('filaAvisoRec').appendChild(av); } else { $('bloqueCeFaena').querySelector('.fila').appendChild(av); }
+  $('ceTit').textContent = eventoEdit ? (rec?'Editar recomendación':'Editar evento') : (rec?'Nueva recomendación':'Nuevo evento');
+}
+function lineaEvProd(p={}){
+  const d=document.createElement('div'); d.className='linea';
+  d.innerHTML=`<select>${opciones('productos',false,'— producto —')}</select><input type="number" step="0.001" min="0" placeholder="dosis / ha"><button type="button" class="x" title="Quitar">✕</button>`;
+  d.querySelector('select').value=p.producto_id??''; d.querySelector('input').value=p.dosis_ha??'';
+  d.querySelector('button').onclick=()=>d.remove(); $('ceProds').appendChild(d);
+}
+async function abrirEvento(id, rec, pre){
+  opcionesEvento(); eventoEdit=null; $('ceError').style.display='none'; $('ceProds').innerHTML='';
+  let e={recomendacion:!!rec, tipo: rec?'compras':'tratamiento', ambito:rec?'general':'cultivo', aviso_dias:rec?15:7, activo:true}, prods=[];
+  if(id){ e=CAL.ev.find(x=>x.id===id) || (await sb.from('v_eventos').select('*').eq('id',id).single()).data; eventoEdit=e;
+    prods=(await sb.from('evento_productos').select('*').eq('evento_id',id).order('id')).data||[]; }
+  if(pre){ Object.assign(e, pre); prods=pre.productos||[]; }
+  $('ceClase').value=e.recomendacion?'1':'0'; $('ceTipo').value=e.tipo; $('ceTitulo').value=e.titulo||'';
+  $('ceIniDia').value=e.ini_dia||''; $('ceIniMes').value=e.ini_mes||1; $('ceFinDia').value=e.fin_dia||''; $('ceFinMes').value=e.fin_mes||1;
+  const nomC=M.cultivos.find(c=>c.id==e.cultivo_id)?.nombre;
+  $('ceAmbito').value=e.ambito; $('ceCultivo').value = nomC ? ([...$('ceCultivo').options].find(o=>o.textContent===nomC)?.value||'') : '';
+  $('ceParcela').value=e.parcela_id||''; $('ceFaena').value=e.faena_id||''; $('ceAviso').value=e.aviso_dias??7; $('ceNota').value=e.nota||''; $('ceActivo').checked=e.activo!==false;
+  prods.forEach(p=>lineaEvProd(p));
+  $('ceBorrar').classList.toggle('oculto', !eventoEdit); e._diario=pre?.diario_origen_id||e.diario_origen_id||null; dEvento._e=e;
+  ajustarEvento(); dEvento.showModal();
+}
+function errorEvento(t){ $('ceError').textContent=t; $('ceError').style.display=''; return false; }
+async function guardarEvento(){
+  $('ceError').style.display='none';
+  const rec=$('ceClase').value==='1', amb=$('ceAmbito').value;
+  const f={titulo:$('ceTitulo').value.trim(), recomendacion:rec, tipo:$('ceTipo').value,
+    ini_dia:Number($('ceIniDia').value), ini_mes:Number($('ceIniMes').value), fin_dia:Number($('ceFinDia').value), fin_mes:Number($('ceFinMes').value),
+    ambito:amb, cultivo_id: amb==='cultivo'&&$('ceCultivo').value?Number($('ceCultivo').value):null,
+    parcela_id: amb==='parcela'&&$('ceParcela').value?Number($('ceParcela').value):null,
+    faena_id: !rec&&$('ceFaena').value?Number($('ceFaena').value):null, aviso_dias:Number($('ceAviso').value||0),
+    nota:$('ceNota').value.trim()||null, activo:$('ceActivo').checked};
+  const okFecha=(d,m)=>Number.isInteger(d) && d>=1 && new Date(2024,m-1,d).getMonth()===m-1;
+  if(!f.titulo) return errorEvento('Escribe un título');
+  if(!okFecha(f.ini_dia,f.ini_mes) || !okFecha(f.fin_dia,f.fin_mes)) return errorEvento('Revisa el periodo: el día no existe en ese mes');
+  if(amb==='cultivo' && !f.cultivo_id) return errorEvento('Elige el cultivo');
+  if(amb==='parcela' && !f.parcela_id) return errorEvento('Elige la parcela');
+  if(!rec && !f.faena_id) return errorEvento('Elige la faena');
+  if(!(f.aviso_dias>=0 && f.aviso_dias<=120)) return errorEvento('El aviso previo debe estar entre 0 y 120 días');
+  const prods=[]; if(!rec) for(const d of $('ceProds').children){ const pid=d.querySelector('select').value, ds=d.querySelector('input').value;
+    if(!pid && !ds) continue; if(!pid) return errorEvento('Elige el producto o quita la línea vacía');
+    if(ds!=='' && !(Number(ds)>0)) return errorEvento('La dosis por ha debe ser mayor que 0'); prods.push({producto_id:Number(pid), dosis_ha: ds===''?null:Number(ds)}); }
+  let id=eventoEdit?.id;
+  if(id){ const {error}=await sb.from('eventos').update(f).eq('id',id); if(error) return fallo(error); }
+  else { f.diario_origen_id=dEvento._e?._diario||null; const {data,error}=await sb.from('eventos').insert(f).select('id').single(); if(error) return fallo(error); id=data.id; }
+  const del=await sb.from('evento_productos').delete().eq('evento_id',id); if(del.error) return fallo(del.error);
+  if(prods.length){ const {error}=await sb.from('evento_productos').insert(prods.map(p=>({...p, evento_id:id}))); if(error) return fallo(error); }
+  dEvento.close(); toast(rec?'Recomendación guardada':'Evento guardado');
+  if(vistaActual==='calendario'){ CAL.sel={id, anio:hoy0().getFullYear()}; await cargarCalendario(); }
+  contarCalendario();
+}
+async function borrarEvento(){
+  if(!eventoEdit || !confirm(`¿Borrar «${eventoEdit.titulo}» y todo su histórico de hechos? Si solo quieres que deje de salir, mejor páusalo.`)) return;
+  const {error}=await sb.from('eventos').delete().eq('id',eventoEdit.id); if(error) return fallo(error);
+  dEvento.close(); CAL.sel=null; toast('Borrado'); if(vistaActual==='calendario') await cargarCalendario(); contarCalendario();
+}
+function eventoDesdeDiario(){
+  if(!faenaEdit) return;
+  let prods=[]; try{ prods=leerProductos(); }catch(e){ return toast(e.message, true); }
+  const fecha=aFecha($('dfFecha').value||faenaEdit.fecha), a=new Date(fecha.getTime()-7*DIA_MS), b=new Date(fecha.getTime()+7*DIA_MS);
+  const par=M.parcelas.find(p=>p.id==$('dfParcela').value), sup=Number($('dfSup').value)||Number(par?.superficie_ha)||0;
+  const cult=$('dfCultivo').value?Number($('dfCultivo').value):null;
+  abrirEvento(null, false, {titulo:nombreDe('faenas',$('dfTipo').value), tipo:'tratamiento', ambito: cult?'cultivo':'parcela',
+    cultivo_id:cult, parcela_id:Number($('dfParcela').value)||null, faena_id:Number($('dfTipo').value)||null,
+    ini_dia:a.getDate(), ini_mes:a.getMonth()+1, fin_dia:b.getDate(), fin_mes:b.getMonth()+1, aviso_dias:7, diario_origen_id:faenaEdit.id,
+    productos:prods.map(p=>({producto_id:p.producto_id, dosis_ha: sup?Math.round(p.cantidad/sup*1000)/1000:null}))});
+  if(!sup && prods.length) toast('El registro no tiene superficie: pon a mano la dosis por ha', true);
 }
 
 // ---------------------------------------------------------------- USUARIOS
