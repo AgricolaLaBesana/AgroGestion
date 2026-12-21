@@ -895,6 +895,18 @@ dialog h2{margin:0 0 10px;font-size:18px}
 </dialog>
 
 <!-- DIÁLOGO MAESTRO -->
+<!-- ALTA RÁPIDA (proveedor, materia activa…) desde otro formulario -->
+<dialog id="dRapido">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="drTitulo"></h2>
+    <div id="drCampos"></div>
+    <div class="pie">
+      <button type="button" class="btn sec" onclick="dRapido.close()">Cancelar</button>
+      <button type="button" class="btn" onclick="guardarRapido()">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dMaestro">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2 id="dmTitulo"></h2>
@@ -920,7 +932,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.2 · 20/12/2026';
+const VERSION = '9.3 · 21/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1169,6 +1181,12 @@ function opciones(t, todos, vacio, filtro=()=>true){
     M[t].filter(r=>(todos||r.activo) && filtro(r)).map(r=>`<option value="${r.id}">${esc(t==='cultivos'?nomCultivo(r):r.nombre)}</option>`).join('');
 }
 function rellenarSelects(){
+  const antes=[...document.querySelectorAll('select[id]')].map(x=>[x, x.value]);
+  rellenarSelects0();
+  for(const [x,v] of antes) if(v && x.value!==v && [...x.options].some(o=>o.value===v)) x.value=v;   // no perder lo elegido en los filtros
+  if(typeof vistaActual!=='undefined' && PROG[vistaActual]) progresivo(vistaActual);
+}
+function rellenarSelects0(){
   $('ffParcela').innerHTML=opciones('parcelas',true,'Todas'); $('fiParcela').innerHTML=opciones('parcelas',true,'Todas');
   $('fiCultivo').innerHTML=opciones('cultivos',true,'Todos');
   $('ffTrab').innerHTML=opciones('trabajadores',true,'Todos');
@@ -1185,7 +1203,6 @@ function rellenarSelects(){
   for(const id of ['ccParcela','maParcela','avParcela']) $(id).innerHTML=opciones('parcelas',true,'Todas');
   $('maTipo').innerHTML=opciones('tipos_materia',true,'Todos');
   const v=$('stTrab').value; $('stTrab').innerHTML=opciones('trabajadores',true); if(v) $('stTrab').value=v;
-  if(typeof vistaActual!=='undefined' && PROG[vistaActual]) progresivo(vistaActual);
 }
 function vigente(lista, fk, id, fecha){
   return (lista||[]).filter(r=>(fk?r[fk]==id:true) && r.desde<=fecha).sort((a,b)=>b.desde.localeCompare(a.desde))[0];
@@ -1207,16 +1224,17 @@ function pintarMaestro(){
   const filas = M[maestroActual].filter(r=>(inact||r.activo) && JSON.stringify(r).toLowerCase().includes(q));
   const cols = d.campos.filter(c=>c.t!=='textarea');
   const val = (c,r)=> c.t==='ref' ? esc(nombreDe(c.ref,r[c.k])) : c.t==='number'&&r[c.k]!=null ? num(r[c.k],c.d) : c.t==='select' ? esc((c.ops.find(o=>o[0]===r[c.k])||[,r[c.k]])[1]) : esc(r[c.k]);
-  let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${d.tarifa?`<th class="n">Tarifa actual</th>`:''}<th></th></tr>`;
+  let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${d.tarifa?`<th class="n">Tarifa actual</th><th>Vigente desde</th>`:''}<th></th></tr>`;
   for(const r of filas){
-    let tv='';
+    let tv='', tdesde='';
     if(d.tarifa){
       const t=vigente(M[d.tarifa.tabla], d.tarifa.fk, r.id, hoy());
+      tdesde = t ? fechaES(t.desde) : '';
       tv = t ? d.tarifa.valores.filter(v=>!v.solo||v.solo===r.tipo).map(v=>t[v.k]!=null?`${numT(t[v.k],v.d)} ${v.l}`:'').filter(Boolean).join('<br>')
              : '<span class="aviso">sin tarifa</span>';
     }
     h += `<tr class="${r.activo?'':'inactivo'}">${cols.map(c=>`<td${c.t==='number'?' class="n"':''}>${val(c,r)}</td>`).join('')}
-      ${d.tarifa?`<td class="n">${tv}</td>`:''}
+      ${d.tarifa?`<td class="n">${tv}</td><td>${tdesde}</td>`:''}
       <td>${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}<button class="btn sec mini" onclick="editarMaestro(${r.id})">Editar</button></td></tr>`;
   }
   $('listaMaestro').innerHTML = h + '</table>' + (filas.length?'':'<p style="padding:10px">Sin registros.</p>');
@@ -1515,17 +1533,54 @@ async function borrarPeonada(id){
   const {error}=await sb.from('peonadas').delete().eq('id',id); if(error) return fallo(error);
   M.peonadas=M.peonadas.filter(p=>p.id!==id); pintarPeonadas();
 }
+function camposMaestro(d, r, pre){
+  return d.campos.map(c=>{
+    const v = r[c.k] ?? '';
+    if(c.t==='textarea') return `<label>${c.l}<textarea id="${pre}${c.k}">${esc(v)}</textarea></label>`;
+    if(c.t==='ref') return `<label>${c.l}<select id="${pre}${c.k}"><option value="">—</option>${M[c.ref].filter(x=>x.activo||x.id===v).map(x=>`<option value="${x.id}"${x.id===v?' selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`;
+    if(c.t==='select') return `<label>${c.l}<select id="${pre}${c.k}">${c.ops.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}</select></label>`;
+    return `<label>${c.l}<input id="${pre}${c.k}" ${c.t==='number'?'type="number" step="any" inputmode="decimal"':''} value="${esc(v)}" ${c.req?'required':''}></label>`;
+  }).join('');
+}
+// ---- Alta sobre la marcha desde otro formulario (albarán, Diario, composición, evento)
+const NUEVO='__nuevo';
+const optNuevo = txt => esStaff ? `<option value="${NUEVO}">➕ ${txt}…</option>` : '';
+let maestroCtx=null;   // producto nuevo desde otro formulario: se usa el formulario completo de Productos
+function altaProducto(alGuardar){
+  maestroCtx={prev:maestroActual, alGuardar, id:null}; maestroActual='productos'; editarMaestro(null);
+  $('dmTitulo').textContent='Nuevo producto'; $('dm_nombre').focus();
+}
+let rapidoCtx=null;    // proveedor o materia activa: formulario corto con los campos del maestro
+function altaRapida(tabla, alGuardar){
+  const d=DEF[tabla]; rapidoCtx={tabla, alGuardar};
+  $('drTitulo').textContent={proveedores:'Nuevo proveedor', materias_activas:'Nueva materia activa'}[tabla] || 'Nuevo · '+d.titulo;
+  $('drCampos').innerHTML=camposMaestro(d, Object.fromEntries(d.campos.filter(c=>c.def!=null).map(c=>[c.k,c.def])), 'dr_');
+  $('dRapido').showModal(); $('dr_nombre')?.focus();
+}
+async function guardarRapido(){
+  const {tabla, alGuardar}=rapidoCtx, d=DEF[tabla], fila={activo:true};
+  for(const c of d.campos){ const v=$('dr_'+c.k).value.trim();
+    if(c.req && !v) return toast('Falta: '+c.l, true);
+    fila[c.k] = v==='' ? (c.def ?? null) : (c.t==='number'||c.t==='ref' ? Number(v) : v); }
+  const {data,error}=await sb.from(tabla).insert(fila).select().single(); if(error) return fallo(error);
+  M[tabla].push(data); M[tabla].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  rellenarSelects(); dRapido.close(); toast(`«${data.nombre}» dado de alta`); alGuardar && alGuardar(data.id);
+}
+// Lista desplegable con «➕ Nuevo…»: si se elige, abre el alta y al guardar deja elegido lo nuevo
+function conAlta(sel, tipo, rellenar){
+  sel.addEventListener('change', ()=>{
+    if(sel.value!==NUEVO) return;
+    sel.value=''; sel.dispatchEvent(new Event('change'));
+    const ok = id => { const s=rellenar() || sel; s.value=String(id); s.dispatchEvent(new Event('change')); };   // rellenar puede volver a crear la lista
+    if(tipo==='productos') altaProducto(ok); else altaRapida(tipo, ok);
+  });
+}
+
 function editarMaestro(id){
   const d=DEF[maestroActual]; maestroEdit = id ? M[maestroActual].find(r=>r.id===id) : null;
   const r = maestroEdit || {activo:true, ...Object.fromEntries(d.campos.filter(c=>c.def!=null).map(c=>[c.k,c.def]))};
   $('dmTitulo').textContent = (id?'Editar':'Nuevo')+' · '+d.titulo;
-  $('dmCampos').innerHTML = d.campos.map(c=>{
-    const v = r[c.k] ?? '';
-    if(c.t==='textarea') return `<label>${c.l}<textarea id="dm_${c.k}">${esc(v)}</textarea></label>`;
-    if(c.t==='ref') return `<label>${c.l}<select id="dm_${c.k}"><option value="">—</option>${M[c.ref].filter(x=>x.activo||x.id===v).map(x=>`<option value="${x.id}"${x.id===v?' selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`;
-    if(c.t==='select') return `<label>${c.l}<select id="dm_${c.k}">${c.ops.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}</select></label>`;
-    return `<label>${c.l}<input id="dm_${c.k}" ${c.t==='number'?'type="number" step="any" inputmode="decimal"':''} value="${esc(v)}" ${c.req?'required':''}></label>`;
-  }).join('') + `<label class="chk"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`
+  $('dmCampos').innerHTML = camposMaestro(d, r, 'dm_') + `<label class="chk"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`
     + (id?`<label class="chk"><input type="checkbox" id="dm_borrar" ${r.borrar_solicitado?'checked':''}>Solicitar borrado al administrador</label>`:'');
   $('dmBorrar').classList.toggle('oculto', !(esAdmin && id));
   pintarTarifas(); pintarComposicion();
@@ -1577,9 +1632,16 @@ async function guardarMaestro(){
   const lista=M[maestroActual]; const i=lista.findIndex(r=>r.id===data.id);
   if(i>=0) lista[i]=data; else lista.push(data);
   lista.sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  if(maestroCtx) maestroCtx.id=data.id;
   rellenarSelects(); pintarMaestro(); toast('Guardado'); contadores();
-  if(!maestroEdit && d.tarifa){ maestroEdit=data; editarMaestro(data.id); } else $('dMaestro').close();
+  if(!maestroEdit && d.tarifa){ maestroEdit=data; editarMaestro(data.id);
+    if(maestroCtx) toast('Producto guardado. Añade su composición y su precio si quieres, y pulsa Cerrar para volver'); }
+  else $('dMaestro').close();
 }
+$('dMaestro').addEventListener('close', ()=>{
+  if(!maestroCtx) return; const c=maestroCtx; maestroCtx=null; maestroActual=c.prev;
+  if(c.id && M.productos.some(p=>p.id===c.id)) c.alGuardar(c.id);
+});
 async function borrarMaestro(){
   if(!maestroEdit || !confirm('¿Borrar definitivamente este registro?')) return;
   const {error}=await sb.from(maestroActual).delete().eq('id',maestroEdit.id); if(error) return fallo(error);
@@ -1760,13 +1822,15 @@ function addProducto(fila={}){
   const ops = M.productos.filter(r=>r.activo || r.id===fila.producto_id)
     .map(r=>`<option value="${r.id}" ${r.id===fila.producto_id?'selected':''}>${esc(r.nombre)}</option>`).join('');
   const u = id => (M.productos.find(p=>p.id==id)||{}).unidad||'';
-  div.innerHTML = `<select><option value="">— producto —</option>${ops}</select>
+  div.innerHTML = `<select><option value="">— producto —</option>${ops}${optNuevo('Nuevo producto')}</select>
     <input type="number" step="0.001" min="0" inputmode="decimal" placeholder="cantidad" value="${fila.cantidad??''}">
     <span class="u">${esc(u(fila.producto_id))}</span>
     <select class="plaga" title="Plaga / motivo">${opcionesPlaga(fila.plaga_id)}</select>
     ${esStaff?'<button type="button" class="btn sec mini masPlaga" title="Añadir una plaga / motivo a la lista">+</button>':''}
     <button type="button" class="x" title="Quitar">×</button>`;
   div.querySelector('select').onchange = e=>{ div.querySelector('.u').textContent=u(e.target.value); recalcular(); };
+  conAlta(div.querySelector('select'), 'productos', ()=>{ const s=div.querySelector('select'), v=s.value;
+    s.innerHTML=`<option value="">— producto —</option>${M.productos.filter(r=>r.activo||r.id==v).map(r=>`<option value="${r.id}">${esc(r.nombre)}</option>`).join('')}${optNuevo('Nuevo producto')}`; s.value=v; });
   div.querySelector('input').oninput = recalcular;
   div.querySelector('.x').onclick = ()=>{ div.remove(); recalcular(); };
   div.querySelector('.masPlaga')?.addEventListener('click', ()=>nuevaPlaga(div.querySelector('select.plaga')));
@@ -3068,7 +3132,8 @@ const materiaPrincipal = pid => M.producto_materias.filter(c=>c.producto_id==pid
 function lineaEvProd(p={}){
   const d=document.createElement('div'); d.className='linea';
   const mas=M.materias_activas.filter(m=>m.activo || m.id==p.materia_id).sort((a,b)=>a.nombre.localeCompare(b.nombre));
-  d.innerHTML=`<select class="ma"><option value="">— materia activa —</option>${mas.map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select>
+  const opsMa = () => `<option value="">— materia activa —</option>${M.materias_activas.filter(m=>m.activo || m.id==p.materia_id).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}${optNuevo('Nueva materia activa')}`;
+  d.innerHTML=`<select class="ma">${opsMa()}</select>
     <select class="pr"></select><input type="number" step="0.001" min="0" placeholder="kg m.a. / ha"><button type="button" class="x" title="Quitar">✕</button><span class="eq"></span>`;
   const ma=d.querySelector('.ma'), pr=d.querySelector('.pr'), ds=d.querySelector('input'), eq=d.querySelector('.eq');
   const prods=()=>{ const mid=Number(ma.value), sel=pr.value;
@@ -3080,6 +3145,7 @@ function lineaEvProd(p={}){
     const f=pid?factorMA(pid,mid):null, prod=M.productos.find(x=>x.id===pid);
     eq.textContent = pid && f && dos>0 ? `≈ ${num(dos/f,3)} ${prod.unidad}/ha de ${prod.nombre}` : ''; };
   ma.onchange=()=>{ prods(); equiv(); };
+  conAlta(ma, 'materias_activas', ()=>{ ma.innerHTML=opsMa(); });
   pr.onchange=()=>{ const pid=pr.value; if(!ma.value && pid){ const m=materiaPrincipal(Number(pid)); if(m){ ma.value=m; prods(); pr.value=pid; } } equiv(); };
   ds.oninput=equiv;
   ma.value=p.materia_id??''; prods(); pr.value=p.producto_id??''; ds.value=p.dosis_ha??''; equiv();
@@ -3190,10 +3256,11 @@ function pintarComposicion(){
       || '<tr><td colspan="4">Sin materias activas</td></tr>'}
     ${lista.length?`<tr class="total"><td colspan="2">Total</td><td class="n">${num(suma,3)} %</td><td></td></tr>`:''}</table>
     <div class="fila" style="margin-top:8px"><label>Materia activa<select id="cmpMateria"><option value="">—</option>${M.materias_activas.filter(m=>m.activo)
-      .map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select></label>
+      .map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}${optNuevo('Nueva materia activa')}</select></label>
       <label style="flex:0 1 110px">%<input type="number" step="0.001" min="0" max="100" inputmode="decimal" id="cmpPorc"></label>
       <button type="button" class="btn sec" onclick="addComposicion()">Añadir</button></div>
-    ${M.materias_activas.length?'':'<p class="aviso">Da de alta antes las materias activas en Maestros → Materias activas.</p>'}`;
+    ${M.materias_activas.length?'':'<p class="aviso">Aún no hay materias activas: elige «➕ Nueva materia activa…» en la lista.</p>'}`;
+  conAlta($('cmpMateria'), 'materias_activas', ()=>{ const p=$('cmpPorc').value; pintarComposicion(); $('cmpPorc').value=p; return $('cmpMateria'); });
 }
 async function addComposicion(){
   const mid=Number($('cmpMateria').value), p=Number($('cmpPorc').value);
@@ -3234,7 +3301,7 @@ async function cargarAlbaranes(){
   }catch(e){ fallo(e); }
 }
 async function facturasDeProveedor(sel){
-  const pid=$('daProv').value;
+  const pid=$('daProv').value===NUEVO ? '' : $('daProv').value;
   let ops='<option value="">(sin facturar)</option>';
   if(pid){ const {data}=await sb.from('facturas').select('id,numero,numero_interno,fecha').eq('proveedor_id',pid).order('fecha',{ascending:false});
     ops+=(data||[]).map(f=>`<option value="${f.id}">${esc(f.numero_interno)} · ${esc(f.numero)} (${fechaES(f.fecha)})</option>`).join(''); }
@@ -3243,13 +3310,15 @@ async function facturasDeProveedor(sel){
 function addLineaAlb(l={}){
   const div=document.createElement('div'); div.className='linea';
   const u = id => (M.productos.find(p=>p.id==id)||{}).unidad||'';
-  div.innerHTML = `<select><option value="">— producto —</option>${M.productos.filter(r=>r.activo||r.id===l.producto_id)
-      .map(r=>`<option value="${r.id}" ${r.id===l.producto_id?'selected':''}>${esc(r.nombre)}</option>`).join('')}</select>
+  const opsAlb = sel => `<option value="">— producto —</option>${M.productos.filter(r=>r.activo||r.id==sel)
+      .map(r=>`<option value="${r.id}" ${r.id==sel?'selected':''}>${esc(r.nombre)}</option>`).join('')}${optNuevo('Nuevo producto')}`;
+  div.innerHTML = `<select>${opsAlb(l.producto_id)}</select>
     <input type="number" step="0.001" min="0" inputmode="decimal" placeholder="cantidad" class="q" value="${l.cantidad??''}">
     <span class="u">${esc(u(l.producto_id))}</span>
     <input type="number" step="0.0001" min="0" inputmode="decimal" placeholder="precio €/ud" class="pr" value="${l.precio??''}">
     <span class="imp"></span><button type="button" class="x" title="Quitar">×</button>`;
   div.querySelector('select').onchange=e=>{ div.querySelector('.u').textContent=u(e.target.value); totalAlb(); };
+  conAlta(div.querySelector('select'), 'productos', ()=>{ const s=div.querySelector('select'); s.innerHTML=opsAlb(s.value); });
   div.querySelectorAll('input').forEach(i=>i.oninput=totalAlb);
   div.querySelector('.x').onclick=()=>{ div.remove(); totalAlb(); };
   $('daLineas').appendChild(div); totalAlb();
@@ -3260,9 +3329,10 @@ function totalAlb(){
     const imp = p===''?null:q*Number(p); d.querySelector('.imp').textContent = imp==null?'':eur(imp); if(imp==null){ if(q) sin++; } else t+=imp; }
   $('daTotal').textContent = `Total albarán: ${eur(t)}` + (sin?` · ${sin} línea(s) sin precio (se valorarán al PMP)`:'');
 }
+conAlta($('daProv'), 'proveedores', ()=>{ $('daProv').innerHTML=opciones('proveedores',false,'— proveedor —')+optNuevo('Nuevo proveedor'); });
 async function abrirAlbaran(id, preset={}){
   albEdit=null; albDesdeFactura=preset.desdeFactura||null; $('daLineas').innerHTML='';
-  $('daProv').innerHTML=opciones('proveedores',!!id,'— proveedor —');
+  $('daProv').innerHTML=opciones('proveedores',!!id,'— proveedor —')+optNuevo('Nuevo proveedor');
   let a={fecha:hoy(), proveedor_id:preset.proveedor_id||'', factura_id:preset.factura_id||''};
   if(id){
     const [x,y]=await Promise.all([sb.from('albaranes').select('*').eq('id',id).single(), sb.from('albaran_lineas').select('*').eq('albaran_id',id).order('id')]);
