@@ -39,7 +39,7 @@ aside .grupo{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:
 .hoja tr.subtotal td{font-weight:600;border-top:1.5px solid #777}
 aside .badge{margin-left:auto;background:var(--ambar);color:#fff;border-radius:10px;font-size:11px;padding:0 6px}
 #velo{display:none}
-main{margin-left:var(--menu);padding:18px 18px 90px;max-width:calc(1200px + var(--menu))}
+main{margin-left:var(--menu);padding:18px 18px 90px}
 body.sin-sesion aside,body.sin-sesion #btnMenu{display:none!important}
 body.sin-sesion main{margin-left:0}
 body.solo-parte aside,body.solo-parte #btnMenu,body.solo-parte #velo{display:none!important}
@@ -932,7 +932,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.3 · 21/12/2026';
+const VERSION = '9.4 · 21/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
