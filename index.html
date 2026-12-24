@@ -62,6 +62,19 @@ button.sec{background:#fff;color:var(--verde);border:1px solid var(--verde)}
 button.peligro{background:var(--rojo)}
 button.aviso-btn{background:#fff;color:var(--ambar);border:1px solid var(--ambar)}
 button.mini{padding:6px 10px;font-size:13px}
+.bdmsg{background:#f5f7f5;border:1px solid #dfe6df;border-radius:8px;padding:8px 12px;margin:14px 0 4px;font-size:14px}
+.bdmsg .txt{font-style:italic;white-space:pre-wrap}
+.bdtab td{vertical-align:top}
+.bdtab select,.bdtab input{font-size:13px;padding:4px 6px}
+.bdtab select{min-width:150px}
+.bdtab td{min-width:120px}
+.bdtab td:first-child{min-width:0}
+.bdtab input[type=time]{width:auto}
+.falta,.bdtab .falta select,.bdtab .falta input{border-color:#c0392b !important;background:#fdf0ef;color:#a0281c}
+span.falta{padding:0 4px;border-radius:4px}
+.bdprod{display:flex;gap:4px;align-items:center;margin-bottom:3px}
+.bdprod input{width:80px}
+.bdalias{font-size:12px;margin-top:4px}
 .cbadge{display:inline-block;padding:1px 7px;border-radius:6px;background:#fdf0d5;color:#8a5a00;font-size:12px;cursor:pointer;white-space:nowrap;border:0}
 .hver{border:1px solid var(--borde,#ddd);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px}
 .hver h4{margin:0 0 4px;font-size:14px}
@@ -261,6 +274,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <button data-v="faenas" class="on">📋 <span id="mnFaenas">Diario</span></button>
   <button data-v="masivo" class="admin">🔁 Diario · Cambios masivos</button>
   <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
+  <button data-v="bandeja" class="staff">📥 Bandeja de Telegram<span id="bdgBandeja" class="badge oculto"></span></button>
   <button data-v="calendario" class="admin">📅 Calendario<span id="bdgCal" class="badge oculto"></span></button>
   <div class="grupo staff">Compras y existencias</div>
   <button data-v="albaranes" class="staff">📦 Albaranes</button>
@@ -454,6 +468,18 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </section>
 
   <!-- REVISIÓN (tabla editable) -->
+  <section id="v-bandeja" class="vista oculto">
+    <h2 class="tit">Bandeja de Telegram</h2>
+    <div class="card">Registros que llegan por Telegram desde los usuarios vinculados. En <span class="falta">rojo</span> lo que falta o no se ha reconocido: complétalo aquí (se guarda solo) y, cuando esté bien, márcalo y pulsa <b>Pasar al Diario</b>. Entra como <b>pendiente de validar</b>.</div>
+    <div class="fila" style="align-items:center;margin-bottom:8px">
+      <label style="flex:0 1 220px">Ver<select id="bdEstado" onchange="cargarBandeja()"><option value="pendiente">Por revisar</option><option value="pasado">Pasados al Diario</option><option value="descartado">Descartados</option></select></label>
+      <span style="flex:1"></span>
+      <button class="btn mini bd-pend" onclick="pasarBandeja()">➜ Pasar al Diario los marcados</button>
+      <button class="btn sec mini bd-pend" onclick="descartarBandeja()">Descartar los marcados</button>
+    </div>
+    <div id="listaBandeja"></div>
+  </section>
+
   <section id="v-revision" class="vista oculto">
     <h2 class="tit">Revisar registros <small class="aviso">(pendientes de validar)</small></h2>
     <div class="card fila">
@@ -982,7 +1008,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.6 · 24/12/2026';
+const VERSION = '9.7 · 24/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1107,6 +1133,7 @@ function verVista(v){
   if(v==='borrados') cargarBorrados();
   if(v==='eliminados') cargarEliminados();
   if(v==='revision') cargarRevision();
+  if(v==='bandeja') cargarBandeja();
   if(v==='albaranes') cargarAlbaranes();
   if(v==='facturas') cargarFacturas();
   if(v==='ajustes') cargarAjustes();
@@ -1119,6 +1146,8 @@ async function contadores(){
   if(!esStaff) return;
   const {count} = await sb.from('diario').select('id',{count:'exact',head:true}).eq('validada',false);
   $('bdgPend').textContent=count||''; $('bdgPend').classList.toggle('oculto', !count);
+  const bd=await sb.from('diario_bandeja').select('id',{count:'exact',head:true}).eq('estado','pendiente');
+  $('bdgBandeja').textContent=bd.count||''; $('bdgBandeja').classList.toggle('oculto', !bd.count);
   const y=new Date().getFullYear(), av=await sb.rpc('avisos_limites',{p_desde:y+'-01-01', p_hasta:y+'-12-31'});
   const nav=av.data?.length||0; $('bdgAvisos').textContent=nav||''; $('bdgAvisos').classList.toggle('oculto', !nav);
   const bajos=(M.existencias||[]).filter(e=>e.activo && e.stock_minimo!=null && Number(e.stock)<Number(e.stock_minimo)).length;
@@ -1136,19 +1165,19 @@ const DEF = {
   parcelas:{titulo:'Parcelas', campos:[
     {k:'nombre',l:'Nombre',req:1},{k:'codigo',l:'Ref. SIGPAC / catastral'},
     {k:'superficie_ha',l:'Superficie (ha)',t:'number',d:4},{k:'tipo',l:'Tipo',t:'select',ops:[['Parcela','Parcela'],['Centro de gasto','Centro de gasto (almacén, maquinaria…)']]},
-    {k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'}]},
-  cultivos:{titulo:'Cultivos', campos:[{k:'nombre',l:'Cultivo',req:1},{k:'variedad',l:'Variedad'},{k:'notas',l:'Notas',t:'textarea'}]},
-  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1},{k:'grupo_id',l:'Grupo',t:'ref',ref:'grupos_faena',req:1}]},
+    {k:'ubicacion',l:'Ubicación'},{k:'notas',l:'Notas',t:'textarea'},{k:'alias',l:'También se escribe (variantes y apodos para Telegram, separados por comas)',t:'textarea'}]},
+  cultivos:{titulo:'Cultivos', campos:[{k:'nombre',l:'Cultivo',req:1},{k:'variedad',l:'Variedad'},{k:'notas',l:'Notas',t:'textarea'},{k:'alias',l:'También se escribe (variantes y apodos para Telegram, separados por comas)',t:'textarea'}]},
+  faenas:{titulo:'Faenas', campos:[{k:'nombre',l:'Nombre',req:1},{k:'grupo_id',l:'Grupo',t:'ref',ref:'grupos_faena',req:1},{k:'alias',l:'También se escribe (variantes y apodos para Telegram, separados por comas)',t:'textarea'}]},
   grupos_faena:{titulo:'Grupos de faena', campos:[{k:'nombre',l:'Grupo de faena',req:1}]},
   trabajadores:{titulo:'Trabajadores', campos:[{k:'nombre',l:'Nombre',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['individual','Individual'],['manijero','Manijero (cuadrilla)']]},
-    {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'}],
+    {k:'telefono',l:'Teléfono'},{k:'notas',l:'Notas',t:'textarea'},{k:'alias',l:'También se escribe (variantes y apodos para Telegram, separados por comas)',t:'textarea'}],
     tarifa:{tabla:'tarifas_trabajador', fk:'trabajador_id', valores:[{k:'euros_hora',l:'€/hora',d:6},{k:'plus_dia',l:'Plus manijero €/día',solo:'manijero'}]}},
-  maquinas:{titulo:'Maquinaria', campos:[{k:'nombre',l:'Nombre',req:1},{k:'tipo',l:'Tipo'},{k:'matricula',l:'Matrícula'},{k:'notas',l:'Notas',t:'textarea'}],
+  maquinas:{titulo:'Maquinaria', campos:[{k:'nombre',l:'Nombre',req:1},{k:'tipo',l:'Tipo'},{k:'matricula',l:'Matrícula'},{k:'notas',l:'Notas',t:'textarea'},{k:'alias',l:'También se escribe (variantes y apodos para Telegram, separados por comas)',t:'textarea'}],
     tarifa:{tabla:'tarifas_maquina', fk:'maquina_id', valores:[{k:'euros_hora',l:'€/hora'}]}},
   productos:{titulo:'Productos', campos:[{k:'nombre',l:'Nombre comercial',req:1},
     {k:'tipo',l:'Tipo',t:'select',ops:[['Fitosanitario','Fitosanitario'],['Fertilizante','Fertilizante (abono)'],['Semilla/Planta','Semilla/Planta'],['Otro','Otro']]},
-    {k:'unidad',l:'Unidad (kg, L, ud…)',req:1},{k:'registro',l:'Nº registro'},
+    {k:'unidad',l:'Unidad (kg, L, ud…)',req:1},{k:'registro',l:'Nº registro'},{k:'alias',l:'También se escribe (variantes y apodos para Telegram, separados por comas)',t:'textarea'},
     {k:'densidad',l:'Densidad kg/L (líquidos)',t:'number',d:4},{k:'plazo_seguridad',l:'Plazo de seguridad (días)',t:'number',d:0},
     {k:'stock_minimo',l:'Stock mínimo',t:'number',d:3},
     {k:'dosis_max_ha',l:'Límite: dosis máx. por aplicación (ud/ha)',t:'number',d:3},{k:'max_aplicaciones',l:'Límite: nº máx. aplicaciones por campaña',t:'number',d:0},
@@ -1410,7 +1439,7 @@ function irCrearCampana(pid, n){
 // ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
 const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
   'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
-  'campanas','diario','diario_productos','diario_maquinas','diario_historial','diario_hechos','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
+  'campanas','diario','diario_productos','diario_maquinas','diario_historial','diario_hechos','tg_mensajes','diario_bandeja','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
 const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
 function cargarScript(url){ return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=url; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+url)); document.head.appendChild(s); }); }
 const reFecha=/^\d{4}-\d{2}-\d{2}$/, reMarca=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -3285,7 +3314,7 @@ function eventoDesdeDiario(){
 async function cargarUsuarios(){
   const {data,error}=await sb.from('perfiles').select('*').order('email'); if(error) return fallo(error);
   const optT = sel => `<option value="">— ninguno —</option>`+M.trabajadores.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.nombre)}</option>`).join('');
-  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th title="Para puntear el diario: cada administrador tiene su número">Nº administrador</th><th>Trabajador</th><th>Activo</th><th title="Aviso en Telegram cada vez que un trabajador envía un parte (solo administradores)">Avisos Telegram</th><th></th></tr>${data.map(u=>`<tr>
+  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th title="Para puntear el diario: cada administrador tiene su número">Nº administrador</th><th>Trabajador</th><th>Activo</th><th title="Vincular su Telegram para enviar registros al bot. Los administradores pueden además recibir un aviso por cada parte de un trabajador">Telegram</th><th></th></tr>${data.map(u=>`<tr>
     <td>${esc(nomUsuario(u.email))}</td><td><input id="un_${u.id}" value="${esc(u.nombre)}"></td>
     <td><select id="ur_${u.id}" style="width:auto">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.rol===k?'selected':''}>${v}</option>`).join('')}</select></td>
     <td><select id="uk_${u.id}" style="width:auto"><option value="">—</option>${[1,2,3].map(n=>`<option value="${n}" ${u.num_admin==n?'selected':''}>Administrador ${n}</option>`).join('')}</select></td>
@@ -3310,6 +3339,127 @@ async function guardarUsuario(id){
   if(error) return /num_admin/.test(error.message||'') ? toast(`El Administrador ${fila.num_admin} ya está asignado a otro usuario`, true) : fallo(error);
   if(id===usuario.id){ perfil.num_admin=fila.num_admin; miNum=fila.num_admin; }
   toast('Usuario actualizado');
+}
+
+// ---------------------------------------------------------------- BANDEJA DE TELEGRAM
+let bandeja=[], bdMensajes={};
+async function cargarBandeja(){
+  const est=$('bdEstado').value;
+  document.querySelectorAll('.bd-pend').forEach(b=>b.classList.toggle('oculto', est!=='pendiente'));
+  const {data,error}=await sb.from('diario_bandeja').select('*').eq('estado',est).order('mensaje_id',{ascending:false}).order('orden').limit(300);
+  if(error) return fallo(error);
+  bandeja=data;
+  const ids=[...new Set(data.map(b=>b.mensaje_id))];
+  const [ms,pf]=await Promise.all([ids.length?sb.from('tg_mensajes').select('*').in('id',ids):{data:[]}, sb.from('perfiles').select('id,nombre,email')]);
+  const nom=Object.fromEntries((pf.data||[]).map(u=>[u.id,u.nombre||nomUsuario(u.email)]));
+  bdMensajes=Object.fromEntries((ms.data||[]).map(m=>[m.id,{...m, de:nom[m.perfil_id]||'?'}]));
+  pintarBandeja();
+}
+function faltasBandeja(b){
+  const f=[]; const w=M.trabajadores.find(x=>x.id===b.trabajador_id);
+  if(!b.trabajador_id) f.push('trabajador'); if(!b.parcela_id) f.push('parcela'); if(!b.faena_id) f.push('faena');
+  if(!b.fecha) f.push('fecha'); if(!b.hora_inicio) f.push('horario'); else if(!b.hora_fin && !b.peonada) f.push('hora fin');
+  if(w?.tipo==='manijero' && !b.personas) f.push('personas');
+  if((b.productos||[]).some(p=>p.cantidad==null||p.cantidad==='')) f.push('cantidad');
+  return f;
+}
+function pintarBandeja(){
+  const est=$('bdEstado').value, edit=est==='pendiente';
+  if(!bandeja.length){ $('listaBandeja').innerHTML=`<p class="meta">${edit?'✅ No hay registros por revisar.':'No hay registros.'}</p>`; return; }
+  let html='', ult=null;
+  for(const b of bandeja){
+    if(b.mensaje_id!==ult){
+      if(ult!==null) html+='</table></div>';
+      ult=b.mensaje_id; const m=bdMensajes[b.mensaje_id]||{};
+      html+=`<div class="bdmsg"><b>Nº ${b.mensaje_id}</b> · ${new Date(m.recibido).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · de <b>${esc(m.de)}</b>
+        <div class="txt">«${esc(m.texto||'')}»</div>${(m.sin_reconocer||[]).length?`<div class="meta" style="margin:2px 0 0">No reconocido: ${esc(m.sin_reconocer.join(', '))}</div>`:''}</div>
+        <div class="tabla"><table class="bdtab"><tr><th></th><th>Trabajador</th><th>Parcela</th><th>Cultivo</th><th>Faena</th><th>Fecha</th><th>Horario</th><th>Maquinaria</th><th>Productos</th><th>Observaciones</th><th>${edit?'Estado':'Registro'}</th></tr>`;
+    }
+    html+=filaBandeja(b, edit);
+  }
+  html+='</table></div>';
+  $('listaBandeja').innerHTML=html;
+}
+function filaBandeja(b, edit){
+  const f=faltasBandeja(b), F=k=>f.includes(k)?'falta':'';
+  const w=M.trabajadores.find(x=>x.id===b.trabajador_id);
+  const sel=(k,t,vacio)=>edit?`<select data-k="${k}">${optSel(t,b[k],vacio)}</select>`:esc(nombreDe(t,b[k])||'—');
+  const esc2=(t)=>{ const e=Object.entries(b.escrito||{}).find(([k])=>k===t); return e?e[1]:null; };
+  const aprox=(tp,tb,id)=>{ const e=edit&&id&&esc2(tp+':'+id); return e?`<div class="bdalias meta" style="margin:2px 0 0">Escrito «${esc(e)}» <button type="button" class="btn sec mini" title="Guardar «${esc(e)}» en «También se escribe» de ${esc(nombreDe(tb,id))}" onclick="recordarAlias('${tb}',${id},'${esc(e).replace(/'/g,'')}',this)">Recordar</button></div>`:''; };
+  const sinRec=(bdMensajes[b.mensaje_id]?.sin_reconocer||[]);
+  const prods=(b.productos||[]).map((p,i)=>`<div class="bdprod">${edit?`<select data-prod="${i}">${optSel('productos',p.producto_id)}</select>
+      <input data-cant="${i}" type="number" step="0.001" min="0" class="${p.cantidad==null?'falta':''}" value="${p.cantidad??''}" placeholder="cantidad">
+      <span class="meta" style="margin:0">${esc(M.productos.find(x=>x.id===p.producto_id)?.unidad||'')}</span><button type="button" class="btn sec mini" data-quitarprod="${i}" title="Quitar">×</button>`
+      :`${esc(nombreDe('productos',p.producto_id))} ${num(p.cantidad,3)} ${esc(M.productos.find(x=>x.id===p.producto_id)?.unidad||'')}`}</div>`).join('')
+    + (edit?`<select data-nuevoprod><option value="">+ producto</option>${optSel('productos',null)}</select>`:'');
+  return `<tr data-bd="${b.id}">
+    <td>${edit?`<input type="checkbox" class="bdsel" value="${b.id}" data-listo="${f.length?'':'1'}">`:''}</td>
+    <td class="${F('trabajador')}">${sel('trabajador_id','trabajadores','— trabajador —')}
+      ${w?.tipo==='manijero'?`<div class="${F('personas')}" style="margin-top:3px">${edit?`<input data-k="personas" type="number" min="1" style="width:70px" value="${b.personas??''}" placeholder="personas">`:b.personas+' pers.'}</div>`:''}
+      ${aprox('trabajador','trabajadores',b.trabajador_id)}</td>
+    <td class="${F('parcela')}">${sel('parcela_id','parcelas','— parcela —')}${aprox('parcela','parcelas',b.parcela_id)}</td>
+    <td>${sel('cultivo_id','cultivos','(sin cultivo)')}${aprox('cultivo','cultivos',b.cultivo_id)}</td>
+    <td class="${F('faena')}">${sel('faena_id','faenas','— faena —')}${aprox('faena','faenas',b.faena_id)}
+      ${edit && !b.faena_id && sinRec.length ? `<div class="bdalias meta" style="margin:2px 0 0">Al elegirla, recordar
+        <select data-aliasfaena><option value="">—</option>${sinRec.map(x=>`<option>${esc(x)}</option>`).join('')}</select> como esta faena</div>`:''}</td>
+    <td class="${F('fecha')}">${edit?`<input data-k="fecha" type="date" value="${b.fecha||''}">`:fechaES(b.fecha)}</td>
+    <td class="${F('horario')} ${F('hora fin')}" style="white-space:nowrap">${edit?`<input data-k="hora_inicio" type="time" value="${hora(b.hora_inicio)}"> –
+      <input data-k="hora_fin" type="time" value="${hora(b.hora_fin)}"><br><label class="chk" style="font-size:12px"><input data-k="peonada" type="checkbox" ${b.peonada?'checked':''}> Peonada</label>`
+      :(b.hora_inicio?hora(b.hora_inicio)+'–'+hora(b.hora_fin):'—')}</td>
+    <td><div class="maqs" data-ids='${JSON.stringify(b.maquinas||[])}' data-editable="${edit&&w?.tipo!=='manijero'?'1':''}">${htmlMaqs(b.maquinas, edit&&w?.tipo!=='manijero')}</div></td>
+    <td class="${F('cantidad')}">${prods||'<span class="meta">—</span>'}</td>
+    <td>${edit?`<input data-k="observaciones" value="${esc(b.observaciones||'')}">`:esc(b.observaciones||'')}</td>
+    <td>${edit?(f.length?`<span class="falta">Falta: ${f.join(', ')}</span>`:'<span class="etq ok">Listo</span>')
+      :(b.estado==='pasado'?`<button class="btn sec mini" onclick="abrirFaena(${b.diario_id})">Ver registro</button>`:'Descartado')}</td></tr>`;
+}
+// guardar al cambiar cualquier dato de una fila
+document.addEventListener('change', async e=>{
+  const tr=e.target.closest('#listaBandeja tr[data-bd]'); if(!tr) return;
+  const id=Number(tr.dataset.bd), b=bandeja.find(x=>x.id===id); if(!b) return;
+  const t=e.target, cambio={};
+  if(t.dataset.k){ const k=t.dataset.k; cambio[k]= t.type==='checkbox'?t.checked : (t.value===''?null : (['trabajador_id','parcela_id','cultivo_id','faena_id','personas'].includes(k)?Number(t.value):t.value)); }
+  else if(t.closest('.maqs')) cambio.maquinas=leerMaqs(t.closest('.maqs'));
+  else if(t.dataset.prod!==undefined){ const ps=[...b.productos]; ps[t.dataset.prod]={...ps[t.dataset.prod], producto_id:Number(t.value)}; cambio.productos=ps; }
+  else if(t.dataset.cant!==undefined){ const ps=[...b.productos]; ps[t.dataset.cant]={...ps[t.dataset.cant], cantidad:t.value===''?null:Number(t.value)}; cambio.productos=ps; }
+  else if(t.dataset.nuevoprod!==undefined){ if(!t.value) return; cambio.productos=[...b.productos,{producto_id:Number(t.value), cantidad:null}]; }
+  else if(t.dataset.aliasfaena!==undefined) return;
+  else return;
+  if(cambio.trabajador_id && M.trabajadores.find(x=>x.id===cambio.trabajador_id)?.tipo==='manijero') cambio.maquinas=[];
+  const {error}=await sb.from('diario_bandeja').update(cambio).eq('id',id); if(error) return fallo(error);
+  if(cambio.faena_id){ const a=tr.querySelector('[data-aliasfaena]'); if(a?.value) await recordarAlias('faenas', cambio.faena_id, a.value); }
+  Object.assign(b, cambio);
+  tr.outerHTML=filaBandeja(b, true);
+});
+document.addEventListener('click', async e=>{
+  const q=e.target.closest('#listaBandeja [data-quitarprod]'); if(!q) return;
+  const tr=q.closest('tr[data-bd]'), b=bandeja.find(x=>x.id===Number(tr.dataset.bd));
+  const ps=b.productos.filter((_,i)=>i!==Number(q.dataset.quitarprod));
+  const {error}=await sb.from('diario_bandeja').update({productos:ps}).eq('id',b.id); if(error) return fallo(error);
+  b.productos=ps; tr.outerHTML=filaBandeja(b, true);
+});
+async function recordarAlias(tabla, id, texto, btn){
+  const {error}=await sb.rpc('alias_recordar',{p_tabla:tabla, p_id:id, p_texto:texto}); if(error) return fallo(error);
+  const r=M[tabla]?.find(x=>x.id===id); if(r) r.alias = r.alias ? r.alias+', '+texto.toLowerCase() : texto.toLowerCase();
+  toast(`La próxima vez «${texto}» se reconocerá como ${nombreDe(tabla,id)}`);
+  if(btn) btn.closest('.bdalias')?.remove();
+}
+async function pasarBandeja(){
+  const marc=[...document.querySelectorAll('.bdsel:checked')];
+  if(!marc.length) return toast('Marca los registros que estén listos', true);
+  const ids=marc.filter(c=>c.dataset.listo).map(c=>Number(c.value)), inc=marc.length-ids.length;
+  if(!ids.length) return toast('Los registros marcados tienen datos en rojo: complétalos antes de pasarlos', true);
+  if(inc && !confirm(`${inc} de los marcados tienen datos en rojo y no se pasarán. ¿Seguir con los demás?`)) return;
+  if(!confirm(`¿Pasar ${ids.length} ${ids.length===1?'registro':'registros'} al Diario? Entrarán pendientes de validar.`)) return;
+  const {data,error}=await sb.rpc('bandeja_pasar',{p_ids:ids}); if(error) return fallo(error);
+  toast(`${data.pasados} ${data.pasados===1?'registro pasado':'registros pasados'} al Diario`+(data.errores.length?'. No se pudieron pasar: '+data.errores.join('; '):''), !!data.errores.length);
+  cargarBandeja(); contadores();
+}
+async function descartarBandeja(){
+  const marcadas=[...document.querySelectorAll('.bdsel:checked')].map(c=>Number(c.value));
+  if(!marcadas.length) return toast('Marca los registros que quieras descartar', true);
+  if(!confirm(`¿Descartar ${marcadas.length} ${marcadas.length===1?'registro':'registros'}? No pasarán al Diario.`)) return;
+  const {error}=await sb.from('diario_bandeja').update({estado:'descartado', revisado:new Date().toISOString(), revisado_por:perfil.id}).in('id',marcadas);
+  if(error) return fallo(error); toast('Descartados'); cargarBandeja(); contadores();
 }
 
 // ---------------------------------------------------------------- HISTORIAL DE CAMBIOS DEL DIARIO
@@ -3398,13 +3548,12 @@ async function cargarEliminados(){
 let usuariosLista=[], tgEstado=null, tgSondeo=null;
 const hhmm = t => t ? String(t).slice(0,5) : '';
 function htmlAvisosUsuario(u){
-  if(u.rol!=='admin') return '<span class="meta">—</span>';
-  const v=!!u.telegram_chat_id;
+  const v=!!u.telegram_chat_id, adm=u.rol==='admin';
   return `<div class="tgu">
-    ${v ? `<b title="Chat de Telegram vinculado">✅ ${esc(u.telegram_nombre||'Vinculado')}</b>` : '<span class="meta" style="margin:0">Sin vincular</span>'}
-    <label class="chk"><input type="checkbox" id="uv_${u.id}" ${u.aviso_telegram&&v?'checked':''} ${v?'':'disabled'}> Recibe avisos</label>
+    ${v ? `<b title="Chat de Telegram vinculado: puede enviar registros${adm?' y recibe los avisos que marque':''}">✅ ${esc(u.telegram_nombre||'Vinculado')}</b>` : '<span class="meta" style="margin:0">Sin vincular</span>'}
+    ${adm ? `<label class="chk"><input type="checkbox" id="uv_${u.id}" ${u.aviso_telegram&&v?'checked':''} ${v?'':'disabled'}> Recibe avisos</label>
     <span title="Fuera de este horario los avisos esperan y llegan al empezar el horario. Vacío: a cualquier hora">De
-      <input type="time" id="ud_${u.id}" value="${hhmm(u.aviso_desde)}"> a <input type="time" id="uh_${u.id}" value="${hhmm(u.aviso_hasta)}"></span>
+      <input type="time" id="ud_${u.id}" value="${hhmm(u.aviso_desde)}"> a <input type="time" id="uh_${u.id}" value="${hhmm(u.aviso_hasta)}"></span>` : ''}
     ${v ? `<button type="button" class="btn sec mini" onclick="pruebaTelegram('${u.id}')">Prueba</button>
            <button type="button" class="btn sec mini" onclick="desvincularTelegram('${u.id}')">Desvincular</button>`
         : `<button type="button" class="btn sec mini" onclick="vincularTelegram('${u.id}')">Vincular</button>`}</div>`;
@@ -3419,10 +3568,10 @@ function pintarTelegram(){
   const estado = !e.pg_net ? '<p class="aviso">Falta la extensión <b>pg_net</b> en Supabase. Ejecuta <code>actualizacion_v9_5.sql</code> (la activa) o actívala en <i>Database → Extensions</i>.</p>'
     : e.comprobando ? '<p>⏳ Comprobando el token con Telegram…</p>'
     : e.error ? `<p class="aviso">❌ ${esc(e.error)}</p>`
-    : e.bot ? `<p>✅ Bot conectado: <b>@${esc(e.bot)}</b>. Vincula abajo, en la columna <i>Avisos Telegram</i>, a cada administrador que quiera recibir avisos.</p>`
+    : e.bot ? `<p>✅ Bot conectado: <b>@${esc(e.bot)}</b>. Vincula abajo, en la columna <i>Telegram</i>, a quien vaya a enviar registros por Telegram o, si es administrador, a recibir avisos.</p>`
     : '<p>Aún no hay bot configurado.</p>';
   $('tgCard').innerHTML=`<b style="font-size:15px">📱 Avisos por Telegram</b>
-    <p class="meta" style="margin-top:2px">Cada vez que un <b>trabajador</b> envía un parte, los administradores con los avisos activados reciben un mensaje en Telegram (sin importes), en el horario que tenga puesto cada uno.</p>
+    <p class="meta" style="margin-top:2px">Cada vez que un <b>trabajador</b> envía un parte, los administradores con los avisos activados reciben un mensaje en Telegram (sin importes), en el horario que tenga puesto cada uno. Además, cualquier usuario vinculado puede <b>enviar registros</b> escribiendo al bot: llegan a la <b>📥 Bandeja de Telegram</b>.</p>
     ${estado}
     ${e.pg_net && !e.pg_cron ? '<p class="aviso">La extensión <b>pg_cron</b> no está activada: los avisos se envían en el momento, pero los que esperan a un horario y los reintentos no saldrán hasta activarla.</p>' : ''}
     <details ${e.bot?'':'open'} style="margin-top:6px"><summary style="cursor:pointer">${e.bot?'Cambiar el bot':'Configurar el bot'}</summary>
