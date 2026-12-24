@@ -62,6 +62,17 @@ button.sec{background:#fff;color:var(--verde);border:1px solid var(--verde)}
 button.peligro{background:var(--rojo)}
 button.aviso-btn{background:#fff;color:var(--ambar);border:1px solid var(--ambar)}
 button.mini{padding:6px 10px;font-size:13px}
+.cbadge{display:inline-block;padding:1px 7px;border-radius:6px;background:#fdf0d5;color:#8a5a00;font-size:12px;cursor:pointer;white-space:nowrap;border:0}
+.hver{border:1px solid var(--borde,#ddd);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px}
+.hver h4{margin:0 0 4px;font-size:14px}
+.hver.actual{border-color:var(--verde)}
+.hver.orig{background:#f5f7f5}
+.hver.borr{border-color:#c0392b;background:#fdf3f2}
+.hver .ant{text-decoration:line-through;color:#888}
+.hver .nue{background:#fdf0d5;color:#6b4500;padding:0 4px;border-radius:4px}
+.hver dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:6px 0 0;font-size:13px}
+.hver dt{color:#666}
+#dHist{max-width:680px}
 .tgu{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;min-width:260px}
 .tgu input[type=time]{width:auto;padding:4px 6px;font-size:13px}
 .tgu label.chk{font-size:13px;padding:0;gap:4px}
@@ -273,6 +284,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <div class="grupo staff">Administración</div>
   <button data-v="maestros" class="staff">🗂️ Maestros y tarifas</button>
   <button data-v="borrados" class="admin">🗑️ Solicitudes de borrado<span id="bdgBorrar" class="badge oculto"></span></button>
+  <button data-v="eliminados" class="staff">🗃️ Registros borrados</button>
   <button data-v="usuarios" class="admin">🔑 Usuarios</button>
   <button data-v="copia" class="admin">💾 Copia de seguridad</button>
 </aside>
@@ -407,6 +419,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label style="flex:0 1 200px">Estado<select id="ffEstado">
         <option value="">Todos</option><option value="pend">Pendientes de validar</option>
         <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
+      <label class="chk staff" style="flex:0 0 auto" title="Solo los registros que se han modificado alguna vez"><input type="checkbox" id="ffModif"> Solo modificados</label>
       <button class="btn sec" onclick="cargarFaenas(true)">Filtrar</button>
     </div>
     <div class="staff fila" style="margin-bottom:6px;align-items:center">
@@ -732,6 +745,17 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </section>
 
   <!-- SOLICITUDES DE BORRADO -->
+  <section id="v-eliminados" class="vista oculto">
+    <h2 class="tit">Registros borrados</h2>
+    <div class="card">Copia de cada registro del diario que se ha borrado desde la app: cómo estaba, quién lo borró y cuándo. Pulsa <b>🕘 Historial</b> para ver también sus cambios anteriores.</div>
+    <div class="fila filtros">
+      <label>Borrados desde<input type="date" id="elDesde"></label>
+      <label>Hasta<input type="date" id="elHasta"></label>
+      <button class="btn sec" onclick="cargarEliminados()">Filtrar</button>
+    </div>
+    <div id="listaEliminados" class="tabla"></div>
+  </section>
+
   <section id="v-borrados" class="vista oculto">
     <h2 class="tit">Solicitudes de borrado</h2>
     <div class="card aviso">Registros marcados por un supervisor. Si un dato está en uso (por ejemplo, una parcela con faenas) no se puede borrar: márcalo como inactivo.</div>
@@ -806,6 +830,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <button type="button" class="btn aviso-btn oculto" id="dfMarcar" onclick="marcarBorrarFaena()">Solicitar borrado</button>
       <button type="button" class="btn sec oculto" id="dfValidar" onclick="validarFaenaDialogo()">✓ Validar</button>
       <button type="button" class="btn sec oculto" id="dfCalendario" onclick="eventoDesdeDiario()">📅 Añadir al calendario</button>
+      <button type="button" class="btn sec oculto" id="dfHist" onclick="verHistorial(faenaEdit.id)">🕘 Historial</button>
       <button type="button" class="btn sec" onclick="dFaena.close()">Cancelar</button>
       <button type="button" class="btn" id="dfGuardar" onclick="guardarFaena()">Guardar</button>
     </div>
@@ -905,6 +930,14 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
 <!-- DIÁLOGO MAESTRO -->
 <!-- ALTA RÁPIDA (proveedor, materia activa…) desde otro formulario -->
+<dialog id="dHist">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2 id="hiTitulo">🕘 Historial</h2>
+    <div id="hiCuerpo"></div>
+    <div class="pie"><button type="button" class="btn sec" onclick="dHist.close()">Cerrar</button></div>
+  </form>
+</dialog>
+
 <dialog id="dTelegram">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2>📱 Vincular Telegram</h2>
@@ -949,7 +982,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.5 · 22/12/2026';
+const VERSION = '9.6 · 24/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1072,6 +1105,7 @@ function verVista(v){
   if(v==='maestros') pintarSubMaestros();
   if(v==='usuarios') cargarUsuarios();
   if(v==='borrados') cargarBorrados();
+  if(v==='eliminados') cargarEliminados();
   if(v==='revision') cargarRevision();
   if(v==='albaranes') cargarAlbaranes();
   if(v==='facturas') cargarFacturas();
@@ -1376,7 +1410,7 @@ function irCrearCampana(pid, n){
 // ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
 const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
   'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
-  'campanas','diario','diario_productos','diario_maquinas','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
+  'campanas','diario','diario_productos','diario_maquinas','diario_historial','diario_hechos','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
 const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
 function cargarScript(url){ return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=url; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+url)); document.head.appendChild(s); }); }
 const reFecha=/^\d{4}-\d{2}-\d{2}$/, reMarca=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -1683,7 +1717,8 @@ let pagina=0; const TAM=100; let filasFaenas=[]; let offsetDiario=0, totalFiltro
 // Filtros del Diario como objeto (sirve para la tabla, los totales y los filtros progresivos)
 function filtrosDiario(){
   const p={desde:vf('ffDesde'), hasta:vf('ffHasta'), campana:vf('ffCampana'), trabajador_id:esStaff?vf('ffTrab'):null,
-           parcela_id:vf('ffParcela'), cultivo_id:vf('ffCultivo'), faena_id:vf('ffFaena'), producto_id:vf('ffProducto'), ...estadoP($('ffEstado').value)};
+           parcela_id:vf('ffParcela'), cultivo_id:vf('ffCultivo'), faena_id:vf('ffFaena'), producto_id:vf('ffProducto'), ...estadoP($('ffEstado').value),
+           modificados: esStaff && $('ffModif').checked ? true : null};
   for(const k in p) if(p[k]==null) delete p[k];
   return p;
 }
@@ -1694,27 +1729,31 @@ function aplicarFiltros(q){
   for(const k of ['trabajador_id','parcela_id','cultivo_id','faena_id']) if(p[k]) q=q.eq(k,p[k]);
   if(p.producto_id) q=q.contains('producto_ids',[Number(p.producto_id)]);
   if(p.validada!==undefined) q=q.eq('validada',p.validada); if(p.borrar) q=q.eq('borrar_solicitado',true);
+  if(p.modificados) q=q.gt('cambios',0);
   return q;
 }
-// Orden de la tabla del Diario (se recuerda en este navegador)
+// Orden estándar de los listados: fecha (la más reciente primero), trabajador A-Z y hora de inicio (sin hora, al final).
+// Pulsando un título se ordena por esa columna (y después por el orden estándar); al volver a entrar, orden estándar.
 let ordDiario={col:'fecha',asc:false};
-try{ const o=JSON.parse(localStorage.getItem('a70_ordDiario')||'null'); if(o&&o.col) ordDiario=o; }catch(e){}
-const COLS_DIARIO=[['fecha','Fecha'],['punteado','Punteado','c'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
+try{ localStorage.removeItem('a70_ordDiario'); }catch(e){}
+const ordenEstandar = (q, ascFecha=false) => q.order('fecha',{ascending:ascFecha}).order('trabajador').order('hora_inicio',{nullsFirst:false}).order('id');
+const cmpEstandar = (a,b) => String(b.fecha||'').localeCompare(String(a.fecha||'')) || cmpTrabHora(a,b);
+const cmpTrabHora = (a,b) => String(a.trabajador||'').localeCompare(String(b.trabajador||''),'es')
+  || (a.hora_inicio?0:1)-(b.hora_inicio?0:1) || String(a.hora_inicio||'').localeCompare(String(b.hora_inicio||'')) || a.id-b.id;
+const COLS_DIARIO=[['fecha','Fecha'],['punteado','Punteado','c'],['cambios','Cambios','c'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
   ['hora_inicio','H_inicio'],['hora_fin','H_fin'],['horas','Horas','n'],['salario','Salario','n'],['campana_numero','Campaña'],
   ['observaciones','Observaciones'],['maquina','Maquinaria'],['productos','Producto']];
 function ordenarDiario(col){
   ordDiario = ordDiario.col===col ? {col, asc:!ordDiario.asc} : {col, asc:col!=='fecha'};
-  try{ localStorage.setItem('a70_ordDiario', JSON.stringify(ordDiario)); }catch(e){}
   cargarFaenas(true);
 }
 async function cargarFaenas(reset, desde=0){
   const seq = reset ? ++seqDiario : seqDiario;   // si llega una carga más reciente, esta se descarta
   if(reset){ pagina=0; filasFaenas=[]; offsetDiario=desde;
     if($('tbFaenas')) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default" class="meta">Cargando…</td></tr>`; }
-  const {col,asc}=ordDiario, o={ascending:asc, nullsFirst:false};
-  let q = aplicarFiltros(sb.from('v_diario').select('*')).order(col,o);
-  if(col==='fecha') q=q.order('hora_inicio',o); else q=q.order('fecha',{ascending:false});
-  q=q.order('id',{ascending:asc && col==='fecha'});
+  const {col,asc}=ordDiario;
+  let q = aplicarFiltros(sb.from('v_diario').select('*'));
+  q = col==='fecha' ? ordenEstandar(q, asc) : ordenEstandar(q.order(col,{ascending:asc, nullsFirst:false}));
   const ini=offsetDiario+pagina*TAM;
   const {data,error} = await q.range(ini, ini+TAM-1);
   if(seq!==seqDiario) return;
@@ -1725,8 +1764,9 @@ async function cargarFaenas(reset, desde=0){
     $('listaFaenas').innerHTML = `<div id="hojaDiario"><table><thead>
       <tr><th class="c0">${esStaff?'<input type="checkbox" id="selTodos" title="Seleccionar los pendientes cargados" onclick="selPendientes(this.checked)">':''}</th>
       ${COLS_DIARIO.map(([k,l,t],i)=>k==='punteado'?`<th class="c" title="Administradores 1, 2 y 3 que lo han punteado${miNum?' (tú eres el '+miNum+')':''}">${l}</th>`
+        :k==='cambios'?`<th class="c" title="Veces que se ha modificado el registro (pulsa para ver el historial)">${l}</th>`
         :`<th class="ord ${t||''} ${i===0?'c1':''}" onclick="ordenarDiario('${k}')">${l}${flecha(k)}</th>`).join('')}</tr>
-      <tr class="tot"><th class="c0"></th><th class="c1" id="totReg">…</th><th colspan="7"></th><th class="n" id="totHoras"></th><th class="n" id="totSal"></th><th colspan="4"></th></tr>
+      <tr class="tot"><th class="c0"></th><th class="c1" id="totReg">…</th><th colspan="8"></th><th class="n" id="totHoras"></th><th class="n" id="totSal"></th><th colspan="4"></th></tr>
       </thead><tbody id="tbFaenas"></tbody></table></div>`;
     if(!data.length) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default">No hay registros con estos filtros.</td></tr>`;
   }
@@ -1796,7 +1836,8 @@ function filaDiario(f){
     + (f.importado?`<span class="ico" title="Importado (nº ${esc(f.codigo_origen)})">📥</span>`:'') + (f.borrar_solicitado?'<span class="ico" title="Marcado para borrar">🗑</span>':'');
   return `<tr id="reg_${f.id}" class="${f.validada?'':'pend'}" onclick="abrirFaena(${f.id})">
     <td class="c0" onclick="event.stopPropagation()">${esStaff&&!f.validada?`<input type="checkbox" class="selreg" value="${f.id}"> `:''}${est}</td>
-    <td class="c1">${fechaES(f.fecha)}</td><td class="c">${htmlPunteo(f)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
+    <td class="c1">${fechaES(f.fecha)}</td><td class="c">${htmlPunteo(f)}</td>
+    <td class="c" onclick="event.stopPropagation()">${htmlCambios(f)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
     <td class="n">${f.tipo_trabajador==='manijero'?f.personas:''}</td>
     <td>${hora(f.hora_inicio)}</td><td>${hora(f.hora_fin)}${noche?' <span class="meta">+1</span>':''}</td>
     <td class="n">${hh(f.horas)}</td>
@@ -2028,6 +2069,8 @@ async function abrirFaena(id){
   $('dfTrab').disabled = !editable || !esStaff;
   pintarMaqs($('dfMaqs'), maqIds, editable);
   $('dfCalendario').classList.toggle('oculto', !(esAdmin && id));
+  $('dfHist').classList.toggle('oculto', !(esStaff && id && f?.cambios>0));
+  if(esStaff && id && f?.cambios>0) $('dfHist').textContent=`🕘 Historial (${f.cambios} ${f.cambios===1?'cambio':'cambios'})`;
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
   if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada','dfDesc'].forEach(i=>$(i).disabled=true);
   $('dfGuardar').classList.toggle('oculto',!editable);
@@ -2281,7 +2324,7 @@ async function informeTrabajador(){
   if(!tid) return toast('Elige un trabajador', true);
   try{
     const rows = await todo(()=>sb.from('v_diario').select('*').eq('trabajador_id',tid)
-                                  .gte('fecha',sab).lte('fecha',vie).order('fecha').order('hora_inicio').order('id'));
+                                  .gte('fecha',sab).lte('fecha',vie).order('fecha').order('hora_inicio',{nullsFirst:false}).order('id'));
     const t=M.trabajadores.find(x=>x.id==tid);
     const ok=rows.filter(r=>r.validada);
     const hp = r => Number(r.horas)*Number(r.personas||1);
@@ -2329,7 +2372,7 @@ async function informeMensual(){
   if(!tid) return toast('Elige un trabajador', true);
   try{
     const rows = await todo(()=>sb.from('v_diario').select('fecha,hora_inicio,hora_fin,descanso_min,horas,personas,salario,validada,importado')
-      .eq('trabajador_id',tid).gte('fecha',d1).lte('fecha',d2).order('fecha').order('hora_inicio').order('id'));
+      .eq('trabajador_id',tid).gte('fecha',d1).lte('fecha',d2).order('fecha').order('hora_inicio',{nullsFirst:false}).order('id'));
     const ok=rows.filter(r=>r.validada), pend=rows.length-ok.length, t=M.trabajadores.find(x=>x.id==tid);
     const dias=new Map();
     for(const r of ok){
@@ -2363,7 +2406,7 @@ async function informeDia(){
   const f=$('diFecha').value; if(!f) return toast('Elige el día', true);
   try{
     const [rows, prods] = await Promise.all([
-      todo(()=>sb.from('v_diario').select('*').eq('fecha',f).order('trabajador').order('hora_inicio').order('id')),
+      todo(()=>sb.from('v_diario').select('*').eq('fecha',f).order('trabajador').order('hora_inicio',{nullsFirst:false}).order('id')),
       todo(()=>sb.from('v_productos_aplicados').select('id,diario_id,producto,cantidad,unidad,coste,plaga_motivo').eq('fecha',f).order('id'))]);
     const pp=new Map(); prods.forEach(p=>{ if(!pp.has(p.diario_id)) pp.set(p.diario_id,[]); pp.get(p.diario_id).push(p); });
     const hp = r => Number(r.horas)*Number(r.personas||1);
@@ -2488,7 +2531,7 @@ async function informeDetalle(){
       if($('dtCampana').value) x=x.eq('campana_numero',$('dtCampana').value);
       if($('dtEstado').value==='ok') x=x.eq('validada',true);
       if($('dtEstado').value==='pend') x=x.eq('validada',false);
-      return x.order('fecha').order('hora_inicio').order('id'); });
+      return ordenEstandar(x); });
     const filas = rows.map(r=>({...r, hini:r.hora_inicio?hora(r.hora_inicio):'', hfin:r.hora_inicio?hora(r.hora_fin)+(aMin(r.hora_fin)<=aMin(r.hora_inicio)?' (+1)':''):'',
       campana: textoCampanaReg(r), estado: r.validada?'Validada':'Pendiente',
       _clase: r.validada?'':'pendiente'}));
@@ -2556,11 +2599,11 @@ async function cargarRevision(){
       if($('rvTrab').value) x=x.eq('trabajador_id',$('rvTrab').value);
       if($('rvParcela').value) x=x.eq('parcela_id',$('rvParcela').value);
       x=x.eq('validada',false);   // solo pendientes de validar
-      return x.order('fecha',{ascending:false}).order('id'); });
+      return ordenEstandar(x); });
   }catch(e){ return fallo(e); }
   pintarRevision();
 }
-const ORD_REV = {campana:r=>String(r.campana_numero), fecha:r=>r.fecha+' '+r.hora_inicio, trabajador:r=>r.trabajador, parcela:r=>r.parcela, faena:r=>r.faena, estado:r=>r.validada?'1':'0'};
+const ORD_REV = {campana:r=>String(r.campana_numero), fecha:r=>r.fecha, trabajador:r=>r.trabajador, parcela:r=>r.parcela, faena:r=>r.faena, estado:r=>r.validada?'1':'0'};
 function ordenarRev(k){ if(rev.orden===k) rev.asc=!rev.asc; else { rev.orden=k; rev.asc=true; } pintarRevision(); }
 function optSel(t, val, vacio){
   return (vacio!==undefined?`<option value="">${vacio}</option>`:'') + M[t].filter(r=>r.activo || r.id===val)
@@ -2599,7 +2642,7 @@ function filaRev(r){
 }
 function pintarRevision(){
   const f=ORD_REV[rev.orden];
-  const filas=[...rev.filas].sort((a,b)=>{ const c=String(f(a)).localeCompare(String(f(b)),'es'); return (rev.asc?c:-c) || a.id-b.id; });
+  const filas=[...rev.filas].sort((a,b)=>{ const c=String(f(a)).localeCompare(String(f(b)),'es'); return (rev.asc?c:-c) || cmpEstandar(a,b); });
   const th=(k,l)=>`<th class="ord" onclick="ordenarRev('${k}')">${l} ${rev.orden===k?(rev.asc?'▲':'▼'):'<span style="opacity:.3">▲▼</span>'}</th>`;
   $('rvTabla').innerHTML = `<table><tr><th><input type="checkbox" title="Seleccionar todos" onclick="document.querySelectorAll('.rvsel').forEach(c=>c.checked=this.checked)"></th>
     ${th('fecha','Fecha')}${th('trabajador','Trabajador')}<th>Pers.</th>${th('parcela','Parcela')}<th>Cultivo</th>${th('faena','Faena')}${th('campana','Campaña')}
@@ -2717,8 +2760,8 @@ function facetas(rows, dims, sel){
 }
 const rangoAnio = (x,campo,y) => y ? x.gte(campo,y+'-01-01').lte(campo,y+'-12-31') : x;
 const PROG={
-  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',cultivo_id:'ffCultivo',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado'],
-             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),campana:vf('ffCampana'),...estadoP($('ffEstado').value)})},
+  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',cultivo_id:'ffCultivo',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado','ffModif'],
+             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),campana:vf('ffCampana'),...estadoP($('ffEstado').value),modificados:$('ffModif').checked?true:null})},
   revision: {dims:{trabajador_id:'rvTrab',parcela_id:'rvParcela'}, otros:['rvDesde','rvHasta'],
              base:()=>({desde:vf('rvDesde'),hasta:vf('rvHasta'),validada:false})},
   detalle:  {dims:{parcela_id:'dtParcela',cultivo_id:'dtCultivo',faena_id:'dtTipo',trabajador_id:'dtTrab'}, otros:['dtDesde','dtHasta','dtCampana','dtEstado'],
@@ -3267,6 +3310,88 @@ async function guardarUsuario(id){
   if(error) return /num_admin/.test(error.message||'') ? toast(`El Administrador ${fila.num_admin} ya está asignado a otro usuario`, true) : fallo(error);
   if(id===usuario.id){ perfil.num_admin=fila.num_admin; miNum=fila.num_admin; }
   toast('Usuario actualizado');
+}
+
+// ---------------------------------------------------------------- HISTORIAL DE CAMBIOS DEL DIARIO
+const htmlCambios = f => esStaff && f.cambios>0
+  ? `<button type="button" class="cbadge" title="Modificado ${f.cambios} ${f.cambios===1?'vez':'veces'}: ver el historial" onclick="verHistorial(${f.id})">✎${f.cambios}</button>` : '';
+const vacio = v => v===null || v===undefined || v==='' || (Array.isArray(v) && !v.length);
+const CAMPOS_HIST = [
+  ['fecha','Fecha',fechaES], ['trabajador','Trabajador'], ['personas','Personas'], ['parcela','Parcela'], ['cultivo','Cultivo'],
+  ['faena','Faena'], ['hora_inicio','Hora inicio'], ['hora_fin','Hora fin'], ['peonada','Peonada',b=>b?'sí':'no'],
+  ['descanso_min','Descanso (min)'], ['horas','Horas',v=>hh(v)], ['plus_manual','Plus manijero',v=>eur(v)],
+  ['superficie_ha','Superficie (ha)',v=>num(v,4)], ['observaciones','Observaciones'],
+  ['maquinas','Máquinas',a=>a.join(' + ')],
+  ['productos','Productos',a=>a.map(x=>`${x.producto} ${num(x.cantidad,3)} ${x.unidad||''}${x.plaga?' ('+x.plaga+')':''}`).join(', ')]];
+const valHist = (c,v) => vacio(v) ? '(vacío)' : (c[2] ? c[2](v) : String(v));
+const igualHist = (a,b) => JSON.stringify(a??null)===JSON.stringify(b??null) || (vacio(a)&&vacio(b));
+function fichaHist(d){
+  return `<dl>${CAMPOS_HIST.filter(c=>!vacio(d[c[0]]) || ['maquinas','productos'].includes(c[0]))
+    .map(c=>`<dt>${c[1]}</dt><dd style="margin:0">${esc(valHist(c,d[c[0]]))}</dd>`).join('')}</dl>`;
+}
+function resumenHist(d){
+  return [d.parcela, d.cultivo, d.faena,
+    d.hora_inicio ? `${d.hora_inicio}–${d.hora_fin||''}` + (d.horas!=null?` (${hh(d.horas)} h)`:'') : (d.horas!=null?hh(d.horas)+' h':'sin horario'),
+    d.descanso_min ? 'descanso '+d.descanso_min+' min' : '',
+    (d.maquinas||[]).join(' + ') || 'sin maquinaria',
+    (d.productos||[]).length ? (d.productos.length+' producto'+(d.productos.length>1?'s':'')) : 'sin productos']
+    .filter(Boolean).map(esc).join(' · ');
+}
+async function verHistorial(id){
+  const [h,e,pf] = await Promise.all([
+    sb.from('diario_historial').select('*').eq('diario_id',id).order('version'),
+    sb.from('diario_hechos').select('*').eq('diario_id',id).order('id',{ascending:false}),
+    sb.from('perfiles').select('id,nombre,email,rol')]);
+  if(h.error) return fallo(h.error);
+  const nombres = Object.fromEntries((pf.data||[]).map(u=>[u.id, u.nombre||nomUsuario(u.email)]));
+  const quien = (uid,n) => n ? `Administrador ${n}` + (nombres[uid] ? ` (${esc(nombres[uid])})` : '')
+                            : (uid ? esc(nombres[uid]||'usuario borrado') : 'desconocido');
+  const cuando = t => new Date(t).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const vs = h.data||[];
+  if(!vs.length){ $('hiTitulo').textContent='🕘 Historial'; $('hiCuerpo').innerHTML='<p>Este registro no se ha modificado nunca.</p>'; return $('dHist').showModal(); }
+  const ult = vs[vs.length-1], borrado = ult.tipo==='borrado', ref = vs.find(v=>v.tipo!=='borrado')?.datos || ult.datos;
+  const nCambios = vs.filter(v=>v.tipo==='cambio'||v.tipo==='masivo').length;
+  $('hiTitulo').textContent = `🕘 Historial del registro ${fechaES(ult.datos.fecha)} · ${ult.datos.trabajador}`;
+  let html = `<p class="meta" style="margin-top:0">${borrado?'Registro borrado · ':''}${nCambios ? `Original y ${nCambios} ${nCambios===1?'cambio':'cambios'}` : 'Sin cambios antes de borrarlo'} · lo más reciente arriba</p>`;
+  for(let i=vs.length-1; i>=0; i--){
+    const v=vs[i], ant=vs[i-1], ficha=`<details style="margin-top:4px"><summary style="cursor:pointer;font-size:13px">Ver ficha completa</summary>${fichaHist(v.datos)}</details>`;
+    const meta = `<span class="meta">· ${cuando(v.fecha)} · ${quien(v.usuario, v.num_admin)}</span>`;
+    if(v.tipo==='borrado'){
+      html += `<div class="hver borr"><h4>🗑 Borrado ${meta}</h4>${resumenHist(v.datos)}${ficha}</div>`;
+    } else if(v.tipo==='original'){
+      html += `<div class="hver orig"><h4>Original ${meta}${v.datos.importado?' <span class="meta">· importado del sistema anterior</span>':''}</h4>${resumenHist(v.datos)}${ficha}</div>`;
+    } else {
+      const dif = CAMPOS_HIST.filter(c=>!igualHist(v.datos[c[0]], ant?.datos[c[0]]));
+      const n = vs.slice(0,i+1).filter(x=>x.tipo==='cambio'||x.tipo==='masivo').length;
+      const actual = i===vs.length-1;
+      html += `<div class="hver ${actual?'actual':''}"><h4>${actual?'Actual · ':''}Cambio ${n}${v.tipo==='masivo'?' · cambio masivo':''} ${meta}</h4>
+        ${dif.length ? dif.map(c=>`${c[1]}: <span class="ant">${esc(valHist(c, ant?.datos[c[0]]))}</span> → <span class="nue">${esc(valHist(c, v.datos[c[0]]))}</span>`).join('<br>') : '<span class="meta">Sin diferencias visibles</span>'}
+        ${ficha}</div>`;
+    }
+  }
+  const hechos = e.data||[];
+  if(hechos.length){
+    const TXT={validado:'validado', desvalidado:'quitada la validación', punteado:'punteado', despunteado:'quitado el punteo'};
+    html += `<div class="hver" style="border-style:dashed"><h4 class="meta" style="color:#666">ℹ Otros hechos</h4><div class="meta" style="margin:0">${hechos.map(x=>
+      `${cuando(x.fecha)} · ${TXT[x.tipo]} ${x.tipo.includes('punteo')||x.tipo.includes('punteado') ? 'por Administrador '+x.num_admin : 'por '+quien(x.usuario,x.num_admin)}`).join('<br>')}</div></div>`;
+  }
+  $('hiCuerpo').innerHTML = html;
+  $('dHist').showModal();
+}
+async function cargarEliminados(){
+  let q=sb.from('v_diario_borrados').select('*').order('fecha',{ascending:false}).limit(500);
+  if(vf('elDesde')) q=q.gte('fecha',vf('elDesde')); if(vf('elHasta')) q=q.lt('fecha',sumarDias(vf('elHasta'),1));
+  const {data,error}=await q; if(error) return fallo(error);
+  $('listaEliminados').innerHTML = data.length ? `<table><tr><th>Borrado</th><th>Por</th><th>Fecha</th><th>Trabajador</th><th>Parcela · faena</th><th>Horario</th><th class="n">Horas</th>
+      <th>Estado</th><th class="c">Cambios previos</th><th></th></tr>${data.map(b=>{ const d=b.datos; return `<tr>
+      <td style="white-space:nowrap">${new Date(b.fecha).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${b.num_admin?'Administrador '+b.num_admin+' ('+esc(b.usuario_nombre||'')+')':esc(b.usuario_nombre||'')}</td>
+      <td>${fechaES(d.fecha)}</td><td>${esc(d.trabajador)}</td><td>${esc(d.parcela)} · ${esc(d.faena)}</td>
+      <td>${d.hora_inicio?esc(d.hora_inicio+'–'+(d.hora_fin||'')):'<span class="meta">sin horario</span>'}</td><td class="n">${hh(d.horas)}</td>
+      <td>${d.validada?'Validado':'Pendiente'}${d.importado?' · importado':''}</td><td class="c">${b.cambios||''}</td>
+      <td><button class="btn sec mini" onclick="verHistorial(${b.diario_id})">🕘 Historial</button></td></tr>`; }).join('')}</table>`
+    + (data.length===500?'<p class="meta">Se muestran los 500 más recientes: acota las fechas para ver otros.</p>':'')
+    : '<p class="meta">No hay registros borrados con estas fechas.</p>';
 }
 
 // ---------------------------------------------------------------- AVISOS POR TELEGRAM
