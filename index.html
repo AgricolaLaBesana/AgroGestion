@@ -62,6 +62,12 @@ button.sec{background:#fff;color:var(--verde);border:1px solid var(--verde)}
 button.peligro{background:var(--rojo)}
 button.aviso-btn{background:#fff;color:var(--ambar);border:1px solid var(--ambar)}
 button.mini{padding:6px 10px;font-size:13px}
+.tgu{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;min-width:260px}
+.tgu input[type=time]{width:auto;padding:4px 6px;font-size:13px}
+.tgu label.chk{font-size:13px;padding:0;gap:4px}
+#tgQR svg{width:190px;height:190px;display:block;margin:6px auto}
+a.btn{background:var(--verde);color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;display:inline-block;text-decoration:none}
+.tgEnlace{word-break:break-all;font-size:13px;background:#f3f6f3;padding:6px 8px;border-radius:6px}
 button.x{background:none;border:0;color:var(--rojo);font-size:22px;cursor:pointer;padding:0 6px;line-height:1}
 .oculto{display:none!important}
 h2.tit{margin:0 0 12px;font-size:20px;color:var(--verde)}
@@ -741,7 +747,10 @@ dialog h2{margin:0 0 10px;font-size:18px}
       Aquí les pones nombre, rol y, si son trabajadores, el trabajador al que corresponden (necesario para que registren sus faenas).
       A cada administrador que vaya a <b>puntear</b> el diario ponle su <b>nº de administrador</b> (1, 2 o 3).
     </div>
+    <div class="card" id="tgCard"></div>
     <div id="listaUsuarios" class="tabla"></div>
+    <h3 style="font-size:16px;color:var(--verde);margin:22px 0 6px">📱 Últimos avisos de Telegram</h3>
+    <div id="tgHist" class="tabla"></div>
   </section>
 </main>
 
@@ -896,6 +905,14 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
 <!-- DIÁLOGO MAESTRO -->
 <!-- ALTA RÁPIDA (proveedor, materia activa…) desde otro formulario -->
+<dialog id="dTelegram">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2>📱 Vincular Telegram</h2>
+    <div id="tgVinc"></div>
+    <div class="pie"><button type="button" class="btn sec" onclick="dTelegram.close()">Cerrar</button></div>
+  </form>
+</dialog>
+
 <dialog id="dRapido">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2 id="drTitulo"></h2>
@@ -932,7 +949,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.4 · 21/12/2026';
+const VERSION = '9.5 · 22/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1029,7 +1046,9 @@ async function iniciar(){
   ajTipoCambio();
   $('fiDesde').value=new Date().getFullYear()+'-01-01'; $('fiHasta').value=hoy();
   rellenarViernes();
-  verVista(esAdmin?'inicio':esStaff?'faenas':'parte');
+  const ancla=location.hash.slice(1);
+  if(ancla) history.replaceState(null,'',location.pathname+location.search);
+  verVista(esStaff && ancla==='revision' ? 'revision' : esAdmin?'inicio':esStaff?'faenas':'parte');
   contadores();
 }
 
@@ -3223,17 +3242,24 @@ function eventoDesdeDiario(){
 async function cargarUsuarios(){
   const {data,error}=await sb.from('perfiles').select('*').order('email'); if(error) return fallo(error);
   const optT = sel => `<option value="">— ninguno —</option>`+M.trabajadores.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.nombre)}</option>`).join('');
-  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th title="Para puntear el diario: cada administrador tiene su número">Nº administrador</th><th>Trabajador</th><th>Activo</th><th></th></tr>${data.map(u=>`<tr>
+  $('listaUsuarios').innerHTML=`<table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th title="Para puntear el diario: cada administrador tiene su número">Nº administrador</th><th>Trabajador</th><th>Activo</th><th title="Aviso en Telegram cada vez que un trabajador envía un parte (solo administradores)">Avisos Telegram</th><th></th></tr>${data.map(u=>`<tr>
     <td>${esc(nomUsuario(u.email))}</td><td><input id="un_${u.id}" value="${esc(u.nombre)}"></td>
-    <td><select id="ur_${u.id}">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.rol===k?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><select id="ur_${u.id}" style="width:auto">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.rol===k?'selected':''}>${v}</option>`).join('')}</select></td>
     <td><select id="uk_${u.id}" style="width:auto"><option value="">—</option>${[1,2,3].map(n=>`<option value="${n}" ${u.num_admin==n?'selected':''}>Administrador ${n}</option>`).join('')}</select></td>
     <td><select id="ut_${u.id}">${optT(u.trabajador_id)}</select></td>
     <td class="c"><input type="checkbox" id="ua_${u.id}" ${u.activo?'checked':''}></td>
+    <td>${htmlAvisosUsuario(u)}</td>
     <td><button class="btn sec mini" onclick="guardarUsuario('${u.id}')">Guardar</button></td></tr>`).join('')}</table>`;
+  usuariosLista=data; cargarTelegram();
 }
 async function guardarUsuario(id){
   const fila={nombre:$('un_'+id).value.trim(), rol:$('ur_'+id).value, trabajador_id:$('ut_'+id).value?Number($('ut_'+id).value):null, activo:$('ua_'+id).checked,
     num_admin:$('uk_'+id).value?Number($('uk_'+id).value):null};
+  if($('uv_'+id)){
+    const d=$('ud_'+id).value, h=$('uh_'+id).value;
+    if(!!d !== !!h) return toast('Horario de avisos: pon las dos horas (desde y hasta) o déjalas vacías para recibirlos a cualquier hora', true);
+    Object.assign(fila, {aviso_telegram:$('uv_'+id).checked, aviso_desde:d||null, aviso_hasta:h||null});
+  }
   if(fila.num_admin && fila.rol!=='admin') return toast('El nº de administrador solo se puede poner a usuarios con rol Administrador', true);
   if(id===usuario.id && (fila.rol!=='admin'||!fila.activo)) return toast('No puedes quitarte a ti mismo el rol de administrador', true);
   if(fila.rol==='usuario' && !fila.trabajador_id) toast('Aviso: un Usuario sin trabajador vinculado no podrá registrar faenas', true);
@@ -3243,6 +3269,124 @@ async function guardarUsuario(id){
   toast('Usuario actualizado');
 }
 
+// ---------------------------------------------------------------- AVISOS POR TELEGRAM
+let usuariosLista=[], tgEstado=null, tgSondeo=null;
+const hhmm = t => t ? String(t).slice(0,5) : '';
+function htmlAvisosUsuario(u){
+  if(u.rol!=='admin') return '<span class="meta">—</span>';
+  const v=!!u.telegram_chat_id;
+  return `<div class="tgu">
+    ${v ? `<b title="Chat de Telegram vinculado">✅ ${esc(u.telegram_nombre||'Vinculado')}</b>` : '<span class="meta" style="margin:0">Sin vincular</span>'}
+    <label class="chk"><input type="checkbox" id="uv_${u.id}" ${u.aviso_telegram&&v?'checked':''} ${v?'':'disabled'}> Recibe avisos</label>
+    <span title="Fuera de este horario los avisos esperan y llegan al empezar el horario. Vacío: a cualquier hora">De
+      <input type="time" id="ud_${u.id}" value="${hhmm(u.aviso_desde)}"> a <input type="time" id="uh_${u.id}" value="${hhmm(u.aviso_hasta)}"></span>
+    ${v ? `<button type="button" class="btn sec mini" onclick="pruebaTelegram('${u.id}')">Prueba</button>
+           <button type="button" class="btn sec mini" onclick="desvincularTelegram('${u.id}')">Desvincular</button>`
+        : `<button type="button" class="btn sec mini" onclick="vincularTelegram('${u.id}')">Vincular</button>`}</div>`;
+}
+async function cargarTelegram(){
+  const {data,error}=await sb.rpc('telegram_estado');
+  if(error){ $('tgCard').innerHTML=`<b>📱 Avisos por Telegram</b><p class="aviso">No disponible: ${esc(error.message)}. Ejecuta <code>actualizacion_v9_5.sql</code> en Supabase.</p>`; return; }
+  tgEstado=data; pintarTelegram(); cargarHistTelegram();
+}
+function pintarTelegram(){
+  const e=tgEstado||{};
+  const estado = !e.pg_net ? '<p class="aviso">Falta la extensión <b>pg_net</b> en Supabase. Ejecuta <code>actualizacion_v9_5.sql</code> (la activa) o actívala en <i>Database → Extensions</i>.</p>'
+    : e.comprobando ? '<p>⏳ Comprobando el token con Telegram…</p>'
+    : e.error ? `<p class="aviso">❌ ${esc(e.error)}</p>`
+    : e.bot ? `<p>✅ Bot conectado: <b>@${esc(e.bot)}</b>. Vincula abajo, en la columna <i>Avisos Telegram</i>, a cada administrador que quiera recibir avisos.</p>`
+    : '<p>Aún no hay bot configurado.</p>';
+  $('tgCard').innerHTML=`<b style="font-size:15px">📱 Avisos por Telegram</b>
+    <p class="meta" style="margin-top:2px">Cada vez que un <b>trabajador</b> envía un parte, los administradores con los avisos activados reciben un mensaje en Telegram (sin importes), en el horario que tenga puesto cada uno.</p>
+    ${estado}
+    ${e.pg_net && !e.pg_cron ? '<p class="aviso">La extensión <b>pg_cron</b> no está activada: los avisos se envían en el momento, pero los que esperan a un horario y los reintentos no saldrán hasta activarla.</p>' : ''}
+    <details ${e.bot?'':'open'} style="margin-top:6px"><summary style="cursor:pointer">${e.bot?'Cambiar el bot':'Configurar el bot'}</summary>
+      <ol style="font-size:14px;padding-left:20px;margin:8px 0">
+        <li>En Telegram busca <b>@BotFather</b>, envíale <code>/newbot</code> y sigue sus pasos: un nombre (por ejemplo <i>Avisos A70</i>) y un usuario que termine en <i>bot</i> (por ejemplo <i>A70AvisosBot</i>).</li>
+        <li>BotFather te da un <b>token</b> (parecido a <code>123456789:AAH…</code>). Pégalo aquí y pulsa <b>Guardar bot</b>.</li>
+        <li>Después pulsa <b>Vincular</b> en cada administrador que quiera recibir avisos.</li></ol>
+      <div class="fila"><label style="max-width:460px">Token del bot<input type="password" id="tgToken" autocomplete="off" placeholder="123456789:AAH…"></label>
+        <button type="button" class="btn" onclick="guardarBotTelegram()">Guardar bot</button></div>
+      <p class="meta">El token se guarda en la base de datos y nadie puede leerlo desde la app. Los enlaces de los avisos abrirán esta dirección: <b>${esc(location.origin+location.pathname)}</b></p>
+    </details>`;
+}
+async function guardarBotTelegram(){
+  const t=$('tgToken').value.trim(); if(!t) return toast('Pega el token que te ha dado BotFather', true);
+  const {data,error}=await sb.rpc('telegram_configurar',{p_token:t, p_url:location.origin+location.pathname});
+  if(error) return fallo(error);
+  tgEstado=data; pintarTelegram();
+  for(let i=0; i<10 && tgEstado.comprobando; i++){
+    await new Promise(r=>setTimeout(r,1500));
+    const r=await sb.rpc('telegram_estado'); if(!r.error){ tgEstado=r.data; pintarTelegram(); }
+  }
+  if(tgEstado.bot) toast('Bot conectado: @'+tgEstado.bot);
+  else if(tgEstado.comprobando) toast('Telegram aún no ha respondido. Vuelve a abrir Usuarios en un momento.', true);
+}
+async function vincularTelegram(id){
+  const u=usuariosLista.find(x=>x.id===id)||{};
+  const {data,error}=await sb.rpc('telegram_codigo',{p_perfil:id}); if(error) return fallo(error);
+  $('tgVinc').innerHTML=`<p>Para <b>${esc(u.nombre||nomUsuario(u.email))}</b>: abre este enlace <b>en su móvil</b> (o escanea el código con la cámara) y en Telegram pulsa <b>Iniciar</b>.</p>
+    <p style="text-align:center"><a class="btn" href="${esc(data.enlace)}" target="_blank" rel="noopener">Abrir Telegram</a></p>
+    <div id="tgQR"></div>
+    <p class="tgEnlace" id="tgEnlace">${esc(data.enlace)}</p>
+    <p style="text-align:center"><button type="button" class="btn sec mini" onclick="copiarEnlaceTg()">Copiar enlace</button></p>
+    <p class="meta">También puede buscar <b>@${esc(data.bot)}</b> en Telegram y enviarle este código: <b>${esc(data.codigo)}</b>. Caduca en 30 minutos.</p>
+    <p id="tgVincEstado" style="font-weight:600">⏳ Esperando a que pulse Iniciar en Telegram…</p>`;
+  $('dTelegram').showModal();
+  pintarQR(data.enlace);
+  clearInterval(tgSondeo);
+  const fin=Date.now()+30*60e3;
+  tgSondeo=setInterval(async ()=>{
+    if(!$('dTelegram').open || Date.now()>fin){ clearInterval(tgSondeo); return; }
+    const r=await sb.rpc('telegram_comprobar',{p_perfil:id});
+    if(r.data?.vinculado){
+      clearInterval(tgSondeo);
+      $('tgVincEstado').textContent='✅ Vinculado'+(r.data.nombre?': '+r.data.nombre:'')+'. Ya recibirá los avisos.';
+      cargarUsuarios();
+    }
+  }, 3000);
+}
+$('dTelegram').addEventListener('close', ()=>clearInterval(tgSondeo));
+async function pintarQR(texto){
+  try{
+    if(!window.qrcode) await new Promise((ok,ko)=>{ const sc=document.createElement('script');
+      sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; sc.onload=ok; sc.onerror=ko; document.head.appendChild(sc); });
+    const q=qrcode(0,'M'); q.addData(texto); q.make();
+    $('tgQR').innerHTML=q.createSvgTag({cellSize:4, margin:2, scalable:true});
+  }catch(e){ $('tgQR').innerHTML=''; }
+}
+async function copiarEnlaceTg(){
+  try{ await navigator.clipboard.writeText($('tgEnlace').textContent); toast('Enlace copiado'); }
+  catch(e){ toast('No se pudo copiar: selecciona el enlace y cópialo a mano', true); }
+}
+async function desvincularTelegram(id){
+  if(!confirm('¿Desvincular Telegram de este usuario? Dejará de recibir avisos.')) return;
+  const {error}=await sb.rpc('telegram_desvincular',{p_perfil:id}); if(error) return fallo(error);
+  toast('Telegram desvinculado'); cargarUsuarios();
+}
+async function pruebaTelegram(id){
+  const {data,error}=await sb.rpc('telegram_prueba',{p_perfil:id}); if(error) return fallo(error);
+  toast('Enviando mensaje de prueba…');
+  for(let i=0; i<6; i++){
+    await new Promise(r=>setTimeout(r,2000));
+    const r=await sb.rpc('telegram_estado_aviso',{p_id:data});
+    if(r.data?.estado==='enviado'){ toast('✅ Mensaje de prueba entregado en Telegram'); return cargarHistTelegram(); }
+    if(r.data?.estado==='error'){ toast('❌ Telegram no lo ha entregado: '+(r.data.error||''), true); return cargarHistTelegram(); }
+  }
+  toast('Telegram aún no ha confirmado la entrega. Mira en un momento «Últimos avisos».', true); cargarHistTelegram();
+}
+const ESTADO_AVISO={pendiente:'⏳ Esperando su horario', enviando:'📤 Enviando', enviado:'✅ Entregado', error:'❌ No entregado', descartado:'— Descartado'};
+async function cargarHistTelegram(){
+  const {data,error}=await sb.from('avisos_cola').select('id,perfil_id,texto,creado,estado,error,intentos').order('id',{ascending:false}).limit(30);
+  if(error){ $('tgHist').innerHTML=''; return; }
+  const nom=id=>{ const u=usuariosLista.find(x=>x.id===id); return u ? (u.nombre||nomUsuario(u.email)) : ''; };
+  const resumen=t=>esc(t.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').split('\n').filter((l,i,a)=>a.length===1||(i>0&&i<4)).join(' · '));
+  $('tgHist').innerHTML = data.length ? `<table><tr><th>Fecha</th><th>Para</th><th>Aviso</th><th>Estado</th></tr>${data.map(a=>`<tr>
+      <td style="white-space:nowrap">${new Date(a.creado).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${esc(nom(a.perfil_id))}</td><td style="font-size:13px">${resumen(a.texto)}</td>
+      <td style="white-space:nowrap" title="${esc(a.error||'')}">${ESTADO_AVISO[a.estado]||a.estado}${a.error&&a.estado!=='enviado'?`<br><span class="meta" style="font-size:12px">${esc(a.error)}</span>`:''}</td></tr>`).join('')}</table>`
+    : '<p class="meta">Todavía no se ha enviado ningún aviso.</p>';
+}
 
 // ---------------------------------------------------------------- COMPOSICIÓN DE PRODUCTOS
 function pintarComposicion(){
