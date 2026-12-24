@@ -1,16 +1,186 @@
-# AgroGestión A70: diario de faenas, compras y existencias (versión 8.0)
+# AgroGestión A70: diario de faenas, compras y existencias (versión 9.7)
 
 Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de datos en Supabase. Funciona en móvil, tablet y PC.
 
 ## Qué incluye
 
+### Versión 9.7: registros por Telegram (bandeja)
+- Cualquier usuario con su **Telegram vinculado** (Usuarios → columna *Telegram* → **Vincular**; ahora se puede vincular a cualquier usuario, no solo a administradores) puede **enviar registros escribiendo al bot**, en formato libre. Los mensajes de chats sin vincular se ignoran.
+- **Cómo se escribe**: trabajador(es), parcela, faena, día y horario, y si hubo, maquinaria y productos con su cantidad, en el orden que se quiera. Por ejemplo: *San Andrés arrancar batatas Fouad y Halid hoy de 5:30 a 11:00 y Pepe en La Sesenta tratamiento tractor atomizador Kdos 6 kilos*.
+  - Reconoce los nombres de los maestros sin importar mayúsculas ni tildes, con nombres a medias («nico» → Nicolas) o con alguna letra cambiada; fechas («hoy», «ayer», «anteayer», «el lunes», «24/12»); horarios («de 5:30 a 11», «7-13», «peonada»); personas de una cuadrilla («cuadrilla de 12», «12 personas»); y cantidades («6 kilos», «2,5 l», «300 gramos», que se pasan a kg o l según el producto).
+  - **Varios trabajadores** con la misma parcela, faena, día y horario: un registro para cada uno. Una **parcela nueva** o un **trabajador nuevo después de otros datos** empieza otro registro dentro del mismo mensaje. La fecha dicha en el mensaje vale para todos sus registros; **lo demás que no se diga queda en rojo** para completarlo.
+  - El cultivo se toma de la campaña de la parcela en esa fecha (o el que se diga).
+  - Si escribe un trabajador (rol Usuario) sin nombrar a nadie, el registro es suyo.
+- **El bot contesta siempre** en uno o dos minutos con lo que ha entendido: cada registro, lo que falta (⚠) y las palabras que no ha reconocido. Escribiendo *ayuda* explica el formato.
+- **📥 Bandeja de Telegram** (menú, administrador y supervisor, con contador): cada mensaje con su texto y debajo un registro por trabajador, editable en la propia fila (se guarda solo). Lo que falta sale en **rojo** y el estado dice «Falta: …» o «Listo».
+  - Se completan trabajador, personas, parcela, cultivo, faena, fecha, horario (o peonada), maquinaria, productos con cantidad y observaciones.
+  - **Pasar al Diario los marcados**: los registros listos entran **pendientes de validar**, creados por quien envió el mensaje, y siguen el camino de siempre (Revisar registros, validar, puntear, historial). **Descartar** los quita de la bandeja. Las vistas *Pasados al Diario* (con **Ver registro**) y *Descartados* guardan lo hecho.
+- **«También se escribe»**: campo nuevo en Trabajadores, Parcelas, Cultivos, Faenas, Maquinaria y Productos (Maestros) con variantes y apodos separados por comas, que el bot también reconoce. Desde la bandeja se rellena solo:
+  - lo reconocido por aproximación muestra «Escrito «fouat»» con un botón **Recordar**;
+  - al elegir una faena que faltaba se puede indicar qué palabra del mensaje la significaba, para recordarla.
+- El bot lee los mensajes con la misma tarea de cada minuto de los avisos. Se activan dos extensiones más de Supabase: **unaccent** (quitar tildes) y **fuzzystrmatch** (nombres parecidos). La copia de seguridad incluye `tg_mensajes` y `diario_bandeja`.
+- Hay que ejecutar `actualizacion_v9_7.sql` (no borra datos) y subir el nuevo `index.html`.
+
+### Versión 9.6: historial de cambios y orden estándar
+- **Orden estándar de los listados** (si no se ordena de otra forma):
+  - **Pantallas** (Diario, Diario · Cambios masivos, Revisar registros, Registros con filtros): **fecha más reciente primero → trabajador (A-Z) → hora de inicio**. Los registros sin hora van detrás, dentro de su trabajador y día.
+  - **Informes en papel** (Semanal y Mensual por trabajador, Diario de un día): del primer día al último → trabajador → hora.
+  - Pulsando un título se sigue ordenando por esa columna (y después por el orden estándar). Al volver a entrar, siempre el orden estándar.
+- **Historial de cambios de cada registro del diario** (lo ven el administrador y el supervisor; los trabajadores no):
+  - Cuando un registro se **modifica por primera vez**, se guarda la **copia original** (como estaba) y la nueva versión. Cada cambio posterior guarda otra versión, con fecha, hora y quién lo hizo (*Administrador 1, 2 o 3* o el nombre del usuario). Los registros que nunca se modifican no guardan copia. En los importados, el original es el importado.
+  - Cuentan como cambio los datos del registro: fecha, trabajador, personas, parcela, cultivo, faena, horario, peonada, descanso, plus, superficie, observaciones, máquinas y productos (con cantidad y plaga). Los **cambios masivos** también, marcados como «cambio masivo». Los recálculos automáticos (tarifas, campañas) no.
+  - **Validar** y **puntear** salen como líneas informativas («validado por Administrador 1»), sin copia nueva.
+  - En el **Diario**, la columna **Cambios** muestra **✎2** (nº de cambios) en los registros modificados. Al pulsarlo se abre el historial. El filtro **Solo modificados** deja solo esos.
+  - En el formulario del registro, el botón **🕘 Historial (N cambios)**.
+  - El historial muestra, de lo más reciente a lo más antiguo, cada cambio con los campos que cambiaron (valor anterior tachado → nuevo resaltado) y la **original**. **Ver ficha completa** enseña todos los datos de esa versión.
+  - **Registros borrados** (Administración): copia de cada registro borrado desde la app, quién lo borró y cuándo, con su historial anterior.
+  - El historial empieza a contar desde que se instala esta versión, y no se puede modificar ni borrar desde la app. La copia de seguridad incluye las tablas nuevas `diario_historial` y `diario_hechos`.
+- Hay que ejecutar `actualizacion_v9_6.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 9.5: avisos por Telegram de los partes de los trabajadores
+- Cada vez que un **trabajador** (rol Usuario) envía un parte, los **administradores** que lo tengan activado reciben un mensaje en **Telegram** (Android e iPhone), aunque no tengan la app abierta. Los partes que meten el supervisor o los administradores no avisan.
+- El mensaje lleva trabajador (y cuadrilla si es manijero), fecha, horario, horas, descanso, parcela, cultivo, faena y observaciones, **sin importes**, y un enlace que abre la app en **Revisar registros**. Un aviso por cada parte.
+- **Horario de cada administrador** (por ejemplo de 07:00 a 22:00; puede pasar de medianoche). Fuera de su horario, los avisos esperan y le llegan todos al empezar el horario. Sin horario, llegan a cualquier hora.
+- **Puesta en marcha** (una vez), en **Usuarios → 📱 Avisos por Telegram**:
+  1. En Telegram, busca **@BotFather**, envíale `/newbot` y elige un nombre (por ejemplo *Avisos A70*) y un usuario que termine en *bot*. Te dará un **token**.
+  2. Pega el token y pulsa **Guardar bot**. Debe salir «✅ Bot conectado: @…». El token queda guardado en la base de datos y no se puede leer desde la app.
+  3. En la tabla de usuarios, columna **Avisos Telegram**, pulsa **Vincular** en cada administrador. Sale un enlace y un código QR: se abre **en su móvil** y en Telegram se pulsa **Iniciar**. A los pocos segundos queda «✅ Vinculado» con la casilla **Recibe avisos** marcada.
+  4. Pon el horario si quieres y pulsa **Guardar** en su fila. **Prueba** envía un mensaje de prueba en el momento.
+- Debajo de la tabla, **Últimos avisos de Telegram** muestra los 30 últimos con su estado: entregado, esperando su horario, enviando o no entregado (con el motivo, por ejemplo si alguien ha bloqueado el bot). Si Telegram falla, se reintenta cada minuto hasta 5 veces. El parte se guarda siempre, aunque falle el aviso.
+- **Desvincular** deja de enviarle avisos. Solo se pueden vincular usuarios con rol Administrador.
+- Funciona con dos extensiones de Supabase que activa el script: **pg_net** (envía los mensajes) y **pg_cron** (cada minuto envía los que esperaban a su horario, reintenta y completa las vinculaciones).
+- Hay que ejecutar `actualizacion_v9_5.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 9.4: pantallas a todo el ancho
+- Todas las pantallas ocupan **el ancho completo de la ventana** (antes tenían un máximo de 1.200 px y en monitores grandes quedaba un hueco a la derecha). En el Diario caben más columnas sin desplazarse.
+- Los formularios que se abren encima (registro del Diario, albarán, factura…) mantienen su tamaño. El móvil y el parte del trabajador no cambian.
+- Solo cambia `index.html` (la base de datos es la misma de la 9.2).
+
+### Versión 9.3: altas sobre la marcha y «Vigente desde»
+- **Maestros → Maquinaria, Trabajadores y Productos**: columna nueva **Vigente desde**, con la fecha desde la que está vigente la tarifa actual.
+- **Dar de alta sin salir del formulario**: en estas listas desplegables, la última opción es **«➕ Nuevo…»**:
+  - **Albarán de proveedor**: *Nuevo proveedor* (formulario corto con los datos del proveedor) y, en cada línea, *Nuevo producto*.
+  - **Diario**: *Nuevo producto* en las líneas de productos aplicados.
+  - **Producto → Composición**: *Nueva materia activa* (formulario corto: nombre, tipo, límite kg/ha y años).
+  - **Calendario → evento**: *Nueva materia activa* en cada línea.
+- El **producto nuevo** se da de alta con el **formulario completo de Productos**. Al guardarlo sigue abierto para poner la composición (con su propia opción de materia activa nueva) y el precio. Al pulsar **Cerrar** vuelves al albarán o al registro, con el producto ya elegido en la línea.
+- Lo nuevo queda elegido en la lista donde lo pediste. Si cierras el alta sin guardar, la línea queda como estaba.
+- Los filtros de las pantallas no se pierden al dar algo de alta.
+- Solo el administrador y el supervisor ven estas opciones; el parte del trabajador no.
+- Solo cambia `index.html` (la base de datos es la misma de la 9.2).
+
+### Versión 9.2: filtro por cultivo en el Diario
+- El **Diario** (y *Diario · Cambios masivos*) tiene un filtro nuevo, **Cultivo**, entre *Parcela* y *Faena*. Es progresivo como los demás: al elegir un cultivo, la lista de parcelas solo muestra las que tienen registros de ese cultivo, y al revés.
+- Los totales, *Ir al final* y los cambios masivos tienen en cuenta el cultivo.
+- Hay que ejecutar `actualizacion_v9_2.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 9.1: Diario · Cambios masivos
+- El **Diario** queda con los filtros, la lista, la validación (de uno en uno o en bloque), *Ir al inicio / al final*, el punteo y abrir cada registro. **Ya no tiene la barra de cambios masivos.**
+- Nueva entrada de menú **🔁 Diario · Cambios masivos**, **solo para administradores**. Es la misma pantalla del Diario, con todos sus filtros, más la barra de cambios, que se aplica a **todos los registros del filtro actual** tras confirmar cuántos son:
+  - **Cambiar parcela** y **Cambiar faena**, como hasta ahora.
+  - **🚜 Añadir máquina o apero a todos**: se suma a la maquinaria que ya tenga cada registro. Los registros que ya la tienen no la repiten y los de manijeros se saltan.
+  - **Sustituir** una máquina **por** otra en los registros que la tengan (si un registro ya tenía la nueva, solo se quita la antigua).
+  - El coste de maquinaria se recalcula. Los registros cambiados quedan **punteados solo por el administrador** que hace el cambio, como cuando se modifica un registro a mano.
+- El supervisor ya no puede hacer cambios masivos (ni desde la app ni desde fuera; la base de datos lo impide).
+- Hay que ejecutar `actualizacion_v9_1.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 9.0: eventos sin hacer y materias activas
+- **Un evento (faena) que no se marca como hecho sigue abierto**: cuando pasa su fecha de fin, se alarga en el calendario día a día (⏳ con borde rojo) hasta que alguien lo marque como hecho.
+  - En la lista sale como **«Retrasado N días»**, y la ficha lo explica.
+  - Si llega el periodo del año siguiente sin haberlo marcado, el antiguo deja de alargarse y queda en el histórico como **«no hecho»**.
+  - Las **recomendaciones no se alargan**: mantienen su periodo y, si pasan sin marcar, salen como «Vencido sin hacer».
+- **Los productos de un evento se refieren a su materia activa**:
+  - Cada línea es una **materia activa** con su **dosis en kg de materia activa por ha**. El **producto comercial** es opcional y solo de referencia, porque vale cualquier producto con esa materia activa.
+  - Al elegir el producto se pone sola su materia activa principal. Al elegir la materia activa, la lista de productos solo muestra los que la contienen. Debajo se ve la equivalencia (por ejemplo «≈ 3 kg/ha de Oxicloruro 50»).
+  - **Existencias**: la ficha suma la materia activa que hay en almacén en **todos los productos que la contienen** (cantidad × densidad × % de la composición, igual que en *Materias activas aplicadas*). La compara con dosis × ha y detalla cuánto aporta cada producto.
+  - **Desde el Diario**: cada producto del registro se convierte en sus materias activas, con la dosis de m.a. por ha calculada con la superficie trabajada.
+  - Para todo esto, los productos tienen que tener su **composición** en *Maestros → Productos*.
+  - Los eventos que ya tenían productos se pasan solos a la materia activa principal de cada producto, con la dosis convertida. Si un producto no tenía composición, la línea queda marcada como «sin materia activa» hasta que se edite.
+- Hay que ejecutar `actualizacion_v9_0.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 8.9: calendario de eventos y recomendaciones
+Nuevo menú **📅 Calendario**, **solo para administradores**. El supervisor y los trabajadores no lo ven, y la base de datos tampoco les deja leerlo.
+- **Eventos**: faenas que se repiten **cada año** en las mismas fechas (por ejemplo *Tratamiento Clareta* del 15/07 al 31/07). Tienen tipo, título, periodo (día y mes de inicio y fin; puede pasar de diciembre a enero), ámbito (**todo un cultivo** o **una parcela**), faena, productos con su **dosis por ha** (opcional), días de **aviso previo** y nota.
+- **Recomendaciones**: agenda que se repite cada año, sin faena (encargar productos, subir o bajar el riego, ITV de un tractor, seguro…). Su ámbito puede ser un cultivo, una parcela o **general**. Llevan periodo (por ejemplo una o dos semanas), aviso previo y nota.
+- **Tipos con color**: tratamiento, abonado, riego, compras, maquinaria, labores y otros. Arriba se filtra por tipo.
+- **Vistas**:
+  - **Calendario mensual**: cada día muestra sus eventos. Las recomendaciones llevan borde discontinuo y 🔔, y lo hecho sale tachado.
+  - **Próximos eventos**: lo que toca en las próximas 8 semanas, lo que está en curso y lo **vencido sin hacer**.
+  - Se pueden **imprimir** las dos.
+- **Ficha** de cada evento, pulsándolo: periodo, ámbito, faena, productos, nota y estado del año.
+  - **✓ Marcar hecho**, con nota opcional («con retraso por lluvia»): queda **quién lo marcó (Administrador 1, 2 o 3)** y cuándo.
+  - Histórico de años anteriores, **Editar** y **⏸ Pausar** (deja de salir y de avisar, pero se conserva; «Ver pausados» los muestra).
+  - Cada año empieza sin marcar.
+- **Existencias**: si un evento lleva productos con dosis, la ficha calcula lo que hará falta (dosis × ha) y lo compara con lo que hay en almacén. Usa las ha de la parcela o, para un cultivo, las de sus parcelas con campaña ese año. Si no llega, avisa.
+- **Aviso en el menú**: el contador junto a *Calendario* suma lo vencido sin hacer, lo que está en curso y lo que empieza dentro de su plazo de aviso. Dentro, el aviso dice también cuántos tienen existencias insuficientes.
+  - Lo que terminó antes de crear el evento no cuenta como vencido.
+- **Desde el Diario**: al abrir un registro guardado, el botón **📅 Añadir al calendario** abre el formulario de evento con la faena, la parcela, el cultivo y los productos ya puestos. Propone como periodo una semana antes y otra después de la fecha del registro, y calcula la dosis por ha con la superficie trabajada. El evento queda enlazado al registro.
+- La copia de seguridad incluye las tablas nuevas (`eventos`, `evento_productos`, `evento_hechos`).
+- Hay que ejecutar `actualizacion_v8_9.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 8.8: punteo del diario por tres administradores
+- En **Usuarios** hay una columna nueva, **Nº administrador**: se pone *Administrador 1*, *2* o *3* a usuarios con rol Administrador (cada número a uno solo). Los tres tienen las mismas atribuciones en todo.
+- Cada registro tiene tres casillas de **punteo** (1, 2 y 3), una por administrador. Cada uno **solo puede marcar o desmarcar la suya**, pero ve las de los otros. El supervisor y los administradores sin número las ven pero no las cambian.
+  - Salen en el **Diario** (columna *Punteado*, junto a la fecha), en **Diario de un día** y en **Semanal por trabajador**. Al imprimir solo aparecen los números de quien lo ha punteado (por ejemplo «1 3»).
+  - En *Diario de un día* y *Semanal por trabajador*, el botón **☑ Puntear todos** puntea con tu número todos los registros del informe.
+- **Automático:**
+  - Un registro que **añade** un administrador numerado queda punteado por él. Los partes de los trabajadores entran sin puntear.
+  - **Validar** un registro (Revisar registros o Diario) lo puntea el administrador que valida.
+  - Si alguien **modifica** un registro (fecha, trabajador, parcela, cultivo, faena, horario, personas, descanso, plus, superficie, observaciones, máquinas o productos), **se quitan los punteos de los demás** y queda punteado solo por quien lo modifica (o por nadie, si lo modifica el supervisor). Guardar sin cambiar nada no quita punteos, y los recálculos automáticos (tarifas, campañas) tampoco.
+  - Los cambios masivos de parcela o faena del Diario cuentan como modificar.
+- Hay que ejecutar `actualizacion_v8_8.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`. Después, asigna los números en **Usuarios**.
+
+### Versión 8.7: varias máquinas por registro
+- En cada registro del **Diario** se pueden poner **varias máquinas y aperos** (por ejemplo *Tractor Case 165* + *Grada de discos*). Ya no hace falta dar de alta una máquina para cada combinación de tractor y apero.
+  - En el formulario, la sección **🚜 Maquinaria y aperos** muestra las elegidas (con **×** para quitarlas) y una lista **+ añadir máquina o apero**. Lo mismo en **Revisar registros** y en el **parte de trabajo** del trabajador.
+  - **Todas cuentan las horas del registro.** El coste de maquinaria es horas × (suma de los €/h de cada una a la fecha del registro). Si alguna no tiene tarifa, el registro sale con el aviso **«sin tarifa»**, como antes.
+  - Los manijeros siguen sin poder llevar maquinaria (al cambiar un registro a un manijero, se le quitan las máquinas).
+  - En el Diario y en los informes, la columna *Maquinaria* muestra «Tractor Case 165 + Grada de discos». *Horas máquina* son las horas del registro con maquinaria (no se multiplican por el número de máquinas).
+- **Costes agrupados → Agrupar por: Máquina / apero**: registros, horas, €/h medio y coste de cada máquina por separado.
+- Las máquinas que ya tenían los registros pasan solas a la tabla nueva `diario_maquinas` (y la copia de seguridad la incluye). Los costes no cambian.
+- Hay que ejecutar `actualizacion_v8_7.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 8.6: comparativa entre campañas
+En **Resumen por cultivo**, debajo del resumen, hay dos gráficos nuevos. Solo cuentan los registros validados; la campaña de cada registro es la de su parcela o, si no tiene, el año de su fecha.
+- **Comparativa entre campañas**: barras por cultivo, una por campaña.
+  - **Tipo de gasto**: *Todos (apilado)*, con sueldos, abonos, resto de productos y maquinaria dentro de cada barra; o *Total*, *Sueldos*, *Abonos*, *Resto de productos* o *Maquinaria*, con una barra simple por campaña (del azul claro, la más antigua, al oscuro, la más reciente).
+  - Botón **€ / €/ha**, casillas de **campañas** (por defecto las 4 últimas) y casilla **Incluir «Sin cultivo»**.
+  - Debajo, la tabla con las cifras y la variación de la última campaña marcada frente a la anterior (rojo si sube, verde si baja).
+- **Evolución del coste de una campaña frente a la media**: eliges cultivo, campaña y tipo de gasto. Un gráfico de áreas muestra el gasto acumulado mes a mes de esa campaña y la media de **todas las campañas anteriores** de ese cultivo. Arriba, el acumulado hasta el último mes con gasto, la media al mismo mes, la diferencia en % y la media de la campaña completa. Debajo, la misma comparación para todos los cultivos de esa campaña.
+  - Los meses se cuentan desde el inicio de la campaña de cada parcela (enero si el registro no tiene campaña), así se comparan bien campañas que empiezan en fechas distintas.
+- **Hectáreas**: las de las parcelas con campaña de ese cultivo ese año, más las parcelas con registros de ese cultivo sin campaña. Mientras falten superficies en *Maestros → Parcelas*, la evolución se muestra en € y la comparativa avisa de qué cultivos y campañas faltan.
+- Hay que ejecutar `actualizacion_v8_6.sql` (hoy `actualizacion_v9_7.sql`, no borra datos) y subir el nuevo `index.html`.
+
+### Versión 8.5: copia de seguridad
+- **Administración → 💾 Copia de seguridad** (solo administrador): descarga un `.zip` con `AgroGestion_datos.xlsx` (una hoja por tabla, más `diario_detalle` con nombres e importes y `resumen_copia`), la carpeta `pdfs/` con las facturas, el módulo de Access `ImportarCopiaA70.bas` y un `LEEME.txt`.
+- **Para pasarla a Access:** descomprime el zip. Abre una base de datos en blanco y ve a Visual Basic → Archivo → Importar archivo → `ImportarCopiaA70.bas`. Ejecuta `ImportarCopiaA70` (F5) y elige el Excel. Cada hoja se importa como una tabla `a70_<hoja>`, y una tabla `a70_` que ya exista se sustituye.
+- No incluye las cuentas de acceso (están en Supabase → Authentication). La app no tiene función para restaurar copias.
+- No hace falta ningún SQL nuevo.
+
+### Versión 8.4
+- **Semanal por trabajador**: cada registro tiene un botón **✎** para abrirlo y editarlo. Al guardar, el informe se actualiza solo. El botón no sale al imprimir. Solo cambia `index.html`.
+
+### Versión 8.3
+- **Nuevo informe en pantalla «Parcelas sin campaña»**: eliges la campaña (año) y lista las parcelas que **no tienen ninguna campaña de ese año** (sin cultivo asociado). No incluye los centros de gasto, que van por año natural sin cultivo. Para cada parcela muestra su superficie, su última campaña anterior, cuántos registros tiene en ese año y el último, y un botón **+ Crear campaña** que abre el alta con el año y la parcela ya elegidos.
+- **Nueva campaña en Maestros → Campañas**: primero se elige el **año de la campaña** y después la **parcela**, que solo muestra las parcelas (no centros de gasto) que aún no tienen campaña de ese año. Propone el inicio (el día siguiente al fin de su campaña anterior, o el 1 de enero) y el cultivo de su campaña anterior. Editar una campaña existente sigue igual.
+- Hay que subir el nuevo `index.html` (la base de datos no cambia respecto a la 8.1).
+
+### Versión 8.2
+- **Cierre de campaña desde el Diario**: en el registro, la lista **🏁 Último día de campaña de esta parcela** tiene dos opciones (antes pide confirmación mostrando lo que va a hacer):
+  - **Cerrar la campaña de este registro**: la cierra en la fecha del registro (si no estaba creada, la crea desde el 1 de enero de su año, o desde el día siguiente al fin de la anterior si esta acaba después) y **abre sola la siguiente** (año + 1, mismo cultivo) desde el día siguiente, sin fecha de fin. Si ya existe una campaña posterior, no la duplica.
+  - **Cerrar la campaña anterior**: el registro pasa a ser el último día de la campaña del año anterior. Ejemplo: registro del 24/01/2026 en la campaña 2026 → la 2025 termina el 24/01/2026; si no existía, se crea del 01/01/2025 al 24/01/2026. Si la 2026 estaba creada y empezaba antes, su inicio pasa al 25/01/2026.
+  - Para crear una campaña, el registro tiene que tener cultivo.
+- **Pago semanal**: en cada trabajador y día, una segunda línea con la **hora de entrada y la de salida** de su jornada (primera entrada y última salida si tiene varios registros ese día; «+1» si termina al día siguiente).
+- Solo cambia `index.html`.
+
+### Versión 8.1
+- Arreglado el error **«canceling statement due to statement timeout»** (por ejemplo en *Ir al final* del Diario). Las reglas de permisos de la base de datos comprobaban el rol del usuario **en cada fila**; ahora lo comprueban una vez por consulta. Las consultas del Diario pasan de ~0,7 s a ~0,03 s (medido con los 24.951 registros), y los totales, filtros y resumen también van mucho más rápidos. Los permisos son los mismos.
+- Hay que ejecutar `actualizacion_v8_1.sql` (hoy `actualizacion_v9_7.sql`) y subir el nuevo `index.html`.
+
 ### Versión 8.0
-- **Cambios masivos en el Diario** (Administrador y Supervisor): bajo los filtros aparece **«Registros del filtro actual: N»** con una lista **Nueva parcela** + botón **Cambiar parcela** y otra **Nueva faena** + botón **Cambiar faena**, independientes. El cambio se aplica a **todos los registros del filtro actual** (pendientes, validados e importados) tras confirmar el número. Al cambiar de parcela, la campaña y el cultivo se recalculan con los de la nueva parcela. Los importes no cambian.
+- **Cambios masivos en el Diario** (desde la v9.1, solo administradores, en *Diario · Cambios masivos*): bajo los filtros aparece **«Registros del filtro actual: N»** con una lista **Nueva parcela** + botón **Cambiar parcela** y otra **Nueva faena** + botón **Cambiar faena**, independientes. El cambio se aplica a **todos los registros del filtro actual** (pendientes, validados e importados) tras confirmar el número. Al cambiar de parcela, la campaña y el cultivo se recalculan con los de la nueva parcela. Los importes no cambian.
 - **⏮ Ir al inicio / Ir al final ⏭**: saltan a los 100 primeros o a los 100 últimos registros del filtro actual.
-- **Último día de campaña desde el Diario**: al guardar un registro con la casilla **🏁 Último día de campaña de esta parcela**:
-  - si la parcela tiene una campaña abierta en esa fecha, se cierra ese día;
-  - si no tiene, pide cultivo, fecha de inicio (propone el día siguiente al fin de su campaña anterior o su primer registro de ese año) y año (de inicio o siguiente), y la crea ya cerrada;
-  - después pregunta si se abre la **siguiente campaña** desde el día siguiente (cultivo y año), o solo se cierra.
+- **Último día de campaña desde el Diario** (ampliado en la v8.2).
 - **Maestros**: no se puede borrar ningún dato que esté usado en el diario, campañas, albaranes, facturas, composiciones de productos o en otro maestro (la base de datos lo impide; sale «está en uso, márcalo como inactivo»). Al cambiar el nombre de una parcela, faena, trabajador, etc., todos sus registros muestran el nombre nuevo, porque el diario guarda la referencia y no el nombre.
 
 ### Versión 7.9
@@ -77,7 +247,7 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 - **Tarifas:** se crea la tarifa €/h actual de cada trabajador (último €/jornal ÷ 6,5) para los partes nuevos. El plus de manijero hay que ponerlo a mano en Maestros → Trabajadores.
 
 **Cómo importar:**
-1. Ejecuta `actualizacion_v8_0.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
+1. Ejecuta `actualizacion_v9_7.sql`, que no borra datos (o `schema.sql` si empiezas de cero).
 2. Descomprime `importacion_diario.zip` y ejecuta sus archivos SQL en orden, del 1 al 9 (ver `LEEME_importacion.txt`).
 3. El último archivo compara año a año con el Excel: todas las filas deben decir **OK**.
 
@@ -165,11 +335,11 @@ Aplicación web (un único `index.html`) alojada en GitHub Pages, con la base de
 |---|---|
 | `schema.sql` | Crea toda la base de datos en Supabase. ⚠ Si ya existía, **borra todos los datos** de AgroGestión y empieza de cero (los usuarios de acceso se conservan) |
 | `index.html` | La aplicación (hay que pegar la clave de Supabase) |
-| `actualizacion_v8_0.sql` | Si ya tienes la v6 o la v7 instalada: aplica todos los cambios hasta la v8.0 **sin borrar nada**. Se puede ejecutar más de una vez |
+| `actualizacion_v9_7.sql` | Si ya tienes instalada una versión anterior (v6 a v9.6): aplica todos los cambios hasta la v9.7 **sin borrar nada**. Se puede ejecutar más de una vez |
 | `importacion_diario.zip` | Scripts para cargar el diario antiguo (ejecutar después de la actualización) |
 
 Las migraciones de versiones anteriores ya no hacen falta: con `schema.sql` se instala la versión completa.
-La app muestra su versión debajo del botón *Entrar* y encima del menú (ahora **v8.0**). Si no la ves actualizada, recarga con Ctrl + F5.
+La app muestra su versión debajo del botón *Entrar* y encima del menú (ahora **v9.7**). Si no la ves actualizada, recarga con Ctrl + F5.
 
 ---
 
@@ -213,4 +383,4 @@ const SUPABASE_ANON_KEY = 'TU_ANON_KEY';   // ← pega aquí la clave
 - **Borrar**: el Supervisor marca "Solicitar borrado" y el Administrador lo revisa en **Solicitudes de borrado**. Un dato en uso (por ejemplo, una parcela con faenas) no se puede borrar: márcalo como inactivo.
 - En los informes semanales, las horas de un manijero son horas × personas de su cuadrilla (en el pago semanal, cada día como «personas / horas»). El total en € ya incluye a toda su cuadrilla y el plus diario.
 - Un turno nocturno cuenta en el día en que empieza.
-- Plan gratuito de Supabase: el proyecto se pausa tras 7 días sin uso y no hay copias de seguridad automáticas. Conviene exportar los informes de vez en cuando.
+- Plan gratuito de Supabase: el proyecto se pausa tras 7 días sin uso y no hay copias de seguridad automáticas. Haz una **copia de seguridad** (Administración → 💾 Copia de seguridad) de vez en cuando, por ejemplo cada semana, y guárdala con su fecha.
