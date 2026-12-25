@@ -160,6 +160,25 @@ tr.bajo td{background:#fde7e6}
 #hojaDiario thead tr.tot .c0,#hojaDiario thead tr.tot .c1{background:#f3f6f1}
 #hojaDiario tbody tr{cursor:pointer}#hojaDiario tbody tr:hover td{background:var(--claro)}
 #hojaDiario tr.pend td{background:#fffaf0}
+#hojaDiario tr.selfila td{background:#e3efe0 !important}
+#hojaDiario tr.selfila td.c1{box-shadow:inset 3px 0 0 var(--verde)}
+.cuenta{margin-left:auto;align-self:center;background:#eef3ec;color:var(--verde);font-weight:600;padding:6px 12px;border-radius:8px;white-space:nowrap}
+.nbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#eef1ee;color:#555;font-size:12px}
+.nbadge.abierto{background:#fbe3e0;color:#a0281c;font-weight:600}
+.anot-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hilo{border:1px solid var(--borde,#ddd);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px;background:#fff}
+.hilo.resuelto{background:#f6f7f6}
+.hilo .msg{margin:4px 0 0;padding-left:10px;border-left:2px solid #dfe6df}
+.hilo .msg .txt{white-space:pre-wrap}
+.hilo .quien{color:#777;font-size:12px}
+.hilo .ments{font-size:12px;color:#2c6a8a}
+.hilo .resp{display:flex;gap:6px;margin-top:6px}
+.hilo .resp input{flex:1}
+.ttag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;margin-right:4px}
+.tt-ausencia{background:#fdf0d5;color:#8a5a00}.tt-falta_parte{background:#fbe3e0;color:#a0281c}
+.tt-incidencia{background:#fde7d6;color:#9a4a12}.tt-maquinaria{background:#e1ecf7;color:#1d5a8c}.tt-general{background:#eef1ee;color:#555}
+.etq-res{background:#e3f1e0;color:#2e6b26;font-size:12px;padding:1px 8px;border-radius:9px}
+#dfAnot{background:#fdf6e4;border:1px solid #f0dca8;border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:8px}
 #hojaDiario td.obs{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 #hojaDiario td.prod{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 #hojaDiario td.n,#hojaDiario th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -275,6 +294,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <button data-v="masivo" class="admin">🔁 Diario · Cambios masivos</button>
   <button data-v="revision" class="staff">✏️ Revisar registros<span id="bdgPend" class="badge oculto"></span></button>
   <button data-v="bandeja" class="staff">📥 Bandeja de Telegram<span id="bdgBandeja" class="badge oculto"></span></button>
+  <button data-v="anotaciones" class="staff">📝 Anotaciones<span id="bdgAnot" class="badge oculto"></span></button>
   <button data-v="calendario" class="admin">📅 Calendario<span id="bdgCal" class="badge oculto"></span></button>
   <div class="grupo staff">Compras y existencias</div>
   <button data-v="albaranes" class="staff">📦 Albaranes</button>
@@ -435,7 +455,9 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
       <label class="chk staff" style="flex:0 0 auto" title="Solo los registros que se han modificado alguna vez"><input type="checkbox" id="ffModif"> Solo modificados</label>
       <button class="btn sec" onclick="cargarFaenas(true)">Filtrar</button>
+      <span class="cuenta" id="ffCuenta">…</span>
     </div>
+    <div class="card staff" id="anotPanel" style="padding:8px 12px;margin-bottom:10px"></div>
     <div class="staff fila" style="margin-bottom:6px;align-items:center">
       <button class="btn mini" onclick="validarSeleccion()">✓ Validar seleccionados</button>
       <button class="btn sec mini" onclick="selPendientes()">Seleccionar pendientes</button>
@@ -460,7 +482,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <button class="btn sec" onclick="maquinaMasiva(true)">Sustituir</button>
       </div>
     </div>
-    <div id="kpiFaenas" class="kpis"></div>
+
     <div id="listaFaenas"></div>
     <p class="meta" style="margin:4px 0 0">🟠 pendiente de validar · ✓ validado · 📥 importado · 🗑 marcado para borrar · Campaña con * = la parcela no tiene campaña definida en esa fecha. Pulsa un título para ordenar (▲ ascendente, ▼ descendente) y una fila para abrirla.</p>
     <div style="text-align:center;margin-top:8px"><button id="btnMas" class="btn sec oculto" onclick="cargarFaenas(false)">Cargar 100 más</button></div>
@@ -468,6 +490,22 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </section>
 
   <!-- REVISIÓN (tabla editable) -->
+  <section id="v-anotaciones" class="vista oculto">
+    <h2 class="tit">Anotaciones</h2>
+    <div class="card fila">
+      <label>Desde<input type="date" id="anDesde"></label>
+      <label>Hasta<input type="date" id="anHasta"></label>
+      <label style="flex:0 1 160px">Estado<select id="anEstado"><option value="abierto">Abiertos</option><option value="">Todos</option><option value="resuelto">Resueltos</option></select></label>
+      <label style="flex:0 1 170px">Tipo<select id="anTipo"><option value="">Todos</option></select></label>
+      <label>Trabajador<select id="anTrab"></select></label>
+      <label>Buscar<input id="anBuscar" placeholder="texto…"></label>
+      <button class="btn sec" onclick="cargarAnotaciones()">Filtrar</button>
+      <button class="btn" onclick="nuevoHilo()">+ Nuevo hilo</button>
+      <span class="cuenta" id="anCuenta">…</span>
+    </div>
+    <div id="listaAnot"></div>
+  </section>
+
   <section id="v-bandeja" class="vista oculto">
     <h2 class="tit">Bandeja de Telegram</h2>
     <div class="card">Registros que llegan por Telegram desde los usuarios vinculados. En <span class="falta">rojo</span> lo que falta o no se ha reconocido: complétalo aquí (se guarda solo) y, cuando esté bien, márcalo y pulsa <b>Pasar al Diario</b>. Entra como <b>pendiente de validar</b>.</div>
@@ -809,6 +847,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2 id="dfTitulo">Nuevo registro</h2>
     <div id="dfEstado" style="margin-bottom:8px"></div>
+    <div id="dfAnot" class="oculto"></div>
     <div class="fila">
       <label>Fecha (inicio)<input type="date" id="dfFecha" required></label>
       <label>Trabajador<select id="dfTrab" required></select></label>
@@ -956,6 +995,23 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
 <!-- DIÁLOGO MAESTRO -->
 <!-- ALTA RÁPIDA (proveedor, materia activa…) desde otro formulario -->
+<dialog id="dAnot">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2>📝 Nuevo hilo de anotaciones</h2>
+    <div class="fila">
+      <label style="flex:0 1 170px">Día<input type="date" id="naFecha"></label>
+      <label style="flex:0 1 190px">Tipo<select id="naTipo"></select></label>
+    </div>
+    <label>Tema<input id="naTitulo" maxlength="200" placeholder="Por ejemplo: Hoy no trabajó Halid"></label>
+    <label>Mensaje<textarea id="naTexto" rows="3" placeholder="Detalle (opcional)"></textarea></label>
+    <div><button type="button" class="btn sec mini" onclick="quienFalta()">👥 ¿Quién falta?</button>
+      <span class="meta">Trabajadores que trabajaron los 7 días anteriores y no tienen registro ese día</span></div>
+    <div id="naFaltan" style="margin-top:6px"></div>
+    <div class="pie"><button type="button" class="btn sec" onclick="dAnot.close()">Cancelar</button>
+      <button type="button" class="btn" onclick="guardarHilo()">Abrir hilo</button></div>
+  </form>
+</dialog>
+
 <dialog id="dHist">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2 id="hiTitulo">🕘 Historial</h2>
@@ -1008,7 +1064,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.7 · 24/12/2026';
+const VERSION = '9.8 · 25/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1107,7 +1163,7 @@ async function iniciar(){
   rellenarViernes();
   const ancla=location.hash.slice(1);
   if(ancla) history.replaceState(null,'',location.pathname+location.search);
-  verVista(esStaff && ancla==='revision' ? 'revision' : esAdmin?'inicio':esStaff?'faenas':'parte');
+  verVista(esStaff && ['revision','anotaciones'].includes(ancla) ? ancla : esAdmin?'inicio':esStaff?'faenas':'parte');
   contadores();
 }
 
@@ -1134,6 +1190,7 @@ function verVista(v){
   if(v==='eliminados') cargarEliminados();
   if(v==='revision') cargarRevision();
   if(v==='bandeja') cargarBandeja();
+  if(v==='anotaciones') cargarAnotaciones();
   if(v==='albaranes') cargarAlbaranes();
   if(v==='facturas') cargarFacturas();
   if(v==='ajustes') cargarAjustes();
@@ -1148,6 +1205,8 @@ async function contadores(){
   $('bdgPend').textContent=count||''; $('bdgPend').classList.toggle('oculto', !count);
   const bd=await sb.from('diario_bandeja').select('id',{count:'exact',head:true}).eq('estado','pendiente');
   $('bdgBandeja').textContent=bd.count||''; $('bdgBandeja').classList.toggle('oculto', !bd.count);
+  const an=await sb.from('anot_hilos').select('id',{count:'exact',head:true}).eq('estado','abierto');
+  $('bdgAnot').textContent=an.count||''; $('bdgAnot').classList.toggle('oculto', !an.count);
   const y=new Date().getFullYear(), av=await sb.rpc('avisos_limites',{p_desde:y+'-01-01', p_hasta:y+'-12-31'});
   const nav=av.data?.length||0; $('bdgAvisos').textContent=nav||''; $('bdgAvisos').classList.toggle('oculto', !nav);
   const bajos=(M.existencias||[]).filter(e=>e.activo && e.stock_minimo!=null && Number(e.stock)<Number(e.stock_minimo)).length;
@@ -1439,7 +1498,7 @@ function irCrearCampana(pid, n){
 // ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
 const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
   'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
-  'campanas','diario','diario_productos','diario_maquinas','diario_historial','diario_hechos','tg_mensajes','diario_bandeja','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
+  'campanas','diario','diario_productos','diario_maquinas','diario_historial','diario_hechos','tg_mensajes','diario_bandeja','anot_hilos','anot_mensajes','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
 const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
 function cargarScript(url){ return new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=url; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+url)); document.head.appendChild(s); }); }
 const reFecha=/^\d{4}-\d{2}-\d{2}$/, reMarca=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -1769,7 +1828,7 @@ const ordenEstandar = (q, ascFecha=false) => q.order('fecha',{ascending:ascFecha
 const cmpEstandar = (a,b) => String(b.fecha||'').localeCompare(String(a.fecha||'')) || cmpTrabHora(a,b);
 const cmpTrabHora = (a,b) => String(a.trabajador||'').localeCompare(String(b.trabajador||''),'es')
   || (a.hora_inicio?0:1)-(b.hora_inicio?0:1) || String(a.hora_inicio||'').localeCompare(String(b.hora_inicio||'')) || a.id-b.id;
-const COLS_DIARIO=[['fecha','Fecha'],['punteado','Punteado','c'],['cambios','Cambios','c'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
+const COLS_DIARIO=[['fecha','Fecha'],['punteado','Punteado','c'],['cambios','Cambios','c'],['notas','📝','c'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
   ['hora_inicio','H_inicio'],['hora_fin','H_fin'],['horas','Horas','n'],['salario','Salario','n'],['campana_numero','Campaña'],
   ['observaciones','Observaciones'],['maquina','Maquinaria'],['productos','Producto']];
 function ordenarDiario(col){
@@ -1794,13 +1853,14 @@ async function cargarFaenas(reset, desde=0){
       <tr><th class="c0">${esStaff?'<input type="checkbox" id="selTodos" title="Seleccionar los pendientes cargados" onclick="selPendientes(this.checked)">':''}</th>
       ${COLS_DIARIO.map(([k,l,t],i)=>k==='punteado'?`<th class="c" title="Administradores 1, 2 y 3 que lo han punteado${miNum?' (tú eres el '+miNum+')':''}">${l}</th>`
         :k==='cambios'?`<th class="c" title="Veces que se ha modificado el registro (pulsa para ver el historial)">${l}</th>`
+        :k==='notas'?`<th class="c" title="Hilos de anotaciones de ese día (en rojo si hay alguno abierto)">${l}</th>`
         :`<th class="ord ${t||''} ${i===0?'c1':''}" onclick="ordenarDiario('${k}')">${l}${flecha(k)}</th>`).join('')}</tr>
-      <tr class="tot"><th class="c0"></th><th class="c1" id="totReg">…</th><th colspan="8"></th><th class="n" id="totHoras"></th><th class="n" id="totSal"></th><th colspan="4"></th></tr>
       </thead><tbody id="tbFaenas"></tbody></table></div>`;
     if(!data.length) $('tbFaenas').innerHTML=`<tr><td colspan="${COLS_DIARIO.length+1}" style="padding:14px;cursor:default">No hay registros con estos filtros.</td></tr>`;
   }
   $('tbFaenas').insertAdjacentHTML('beforeend', data.map(filaDiario).join(''));
   pagina++;
+  if(esStaff){ if(reset) anotDias={}; await contarNotasDias(data.map(r=>r.fecha)); if(reset) seleccionarFila(data.find(r=>r.id===filaSel) || data[0] || null); }
   if(reset) await resumenFaenas();
   else actualizarMas();
 }
@@ -1863,10 +1923,10 @@ function filaDiario(f){
   const noche = f.hora_inicio && f.hora_fin && aMin(f.hora_fin)<=aMin(f.hora_inicio);
   const est = (f.validada?'<span class="ico" title="Validado" style="color:var(--verde)">✓</span>':'<span class="ico" title="Pendiente de validar">🟠</span>')
     + (f.importado?`<span class="ico" title="Importado (nº ${esc(f.codigo_origen)})">📥</span>`:'') + (f.borrar_solicitado?'<span class="ico" title="Marcado para borrar">🗑</span>':'');
-  return `<tr id="reg_${f.id}" class="${f.validada?'':'pend'}" onclick="abrirFaena(${f.id})">
+  return `<tr id="reg_${f.id}" class="${f.validada?'':'pend'}${filaSel===f.id?' selfila':''}" data-fecha="${f.fecha}" onclick="clicFila(${f.id})">
     <td class="c0" onclick="event.stopPropagation()">${esStaff&&!f.validada?`<input type="checkbox" class="selreg" value="${f.id}"> `:''}${est}</td>
     <td class="c1">${fechaES(f.fecha)}</td><td class="c">${htmlPunteo(f)}</td>
-    <td class="c" onclick="event.stopPropagation()">${htmlCambios(f)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
+    <td class="c" onclick="event.stopPropagation()">${htmlCambios(f)}</td><td class="c" data-notas="${f.fecha}">${htmlNotasDia(f.fecha)}</td><td>${esc(f.parcela)}</td><td>${esc(f.faena)}</td><td>${esc(f.trabajador)}</td>
     <td class="n">${f.tipo_trabajador==='manijero'?f.personas:''}</td>
     <td>${hora(f.hora_inicio)}</td><td>${hora(f.hora_fin)}${noche?' <span class="meta">+1</span>':''}</td>
     <td class="n">${hh(f.horas)}</td>
@@ -1882,11 +1942,7 @@ async function resumenFaenas(){
   if(seq!==seqDiario) return;
   if(error) return fallo(error);
   const t=data?.[0]||{registros:0,horas:0,salario:0,salario_validado:0,pendientes:0};
-  $('kpiFaenas').innerHTML = `<div class="kpi"><b>${num(t.registros,0)}</b><span>registros</span></div>
-    <div class="kpi"><b>${hh(t.horas)}</b><span>horas</span></div>
-    <div class="kpi"><b>${num(t.pendientes,0)}</b><span>pendientes de validar</span></div>
-    ${esStaff?`<div class="kpi"><b>${eur(t.salario_validado)}</b><span>salarios validados</span></div>`:''}`;
-  if($('totReg')){ $('totReg').textContent=`Total: ${num(t.registros,0)}`; $('totHoras').textContent=hh(t.horas); $('totSal').textContent=esStaff?eur(t.salario):''; }
+  $('ffCuenta').textContent = `${num(t.registros,0)} ${Number(t.registros)===1?'registro':'registros'}`;
   totalFiltro=Number(t.registros); $('nFiltro').textContent=num(t.registros,0); actualizarMas();
 }
 function selPendientes(marcar=true){
@@ -2099,6 +2155,7 @@ async function abrirFaena(id){
   pintarMaqs($('dfMaqs'), maqIds, editable);
   $('dfCalendario').classList.toggle('oculto', !(esAdmin && id));
   $('dfHist').classList.toggle('oculto', !(esStaff && id && f?.cambios>0));
+  avisoAnotRegistro(esStaff && id ? f : null);
   if(esStaff && id && f?.cambios>0) $('dfHist').textContent=`🕘 Historial (${f.cambios} ${f.cambios===1?'cambio':'cambios'})`;
   document.querySelectorAll('#lnProd .x, #dFaena .lineas > button').forEach(b=>b.classList.toggle('oculto',!editable));
   if(f.importado) ['dfPersonas','dfIni','dfFin','dfPeonada','dfDesc'].forEach(i=>$(i).disabled=true);
@@ -2431,6 +2488,15 @@ async function informeMensual(){
 }
 
 // ---------------------------------------------------------------- DIARIO DE UN DÍA (todo completo)
+async function htmlAnotInforme(f){
+  await perfilesMapa();
+  const [h,m]=await Promise.all([sb.from('anot_hilos').select('*').eq('fecha',f).order('id'),
+                                 sb.from('anot_mensajes').select('*, anot_hilos!inner(fecha)').eq('anot_hilos.fecha',f).order('id')]);
+  const hs=h.data||[]; if(!hs.length) return '<h3 style="margin:14px 0 4px;font-size:14px">Anotaciones del día</h3><p class="meta">Sin anotaciones.</p>';
+  return `<h3 style="margin:14px 0 4px;font-size:14px">Anotaciones del día</h3>` + hs.map(x=>`<div style="border:1px solid #ccc;border-radius:6px;padding:5px 8px;margin:4px 0;font-size:11px;break-inside:avoid">
+      <b>[${TIPOS_ANOT[x.tipo]}] ${esc(x.titulo)}</b> · ${x.estado==='resuelto'?'Resuelto':'Abierto'}
+      ${(m.data||[]).filter(y=>y.hilo_id===x.id).map(y=>`<div style="margin-left:8px">— ${esc(y.texto)} <i style="color:#666">(${quienAnot(y.autor,y.num_admin)}, ${new Date(y.creado).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${y.editado?', editado':''})</i></div>`).join('')}</div>`).join('');
+}
 async function informeDia(){
   const f=$('diFecha').value; if(!f) return toast('Elige el día', true);
   try{
@@ -2459,6 +2525,7 @@ async function informeDia(){
           <td class="c">${r.validada?'Validado':'Pendiente'}${r.borrar_solicitado?'<br><small>borrar</small>':''}</td></tr>`).join('')}
         <tr class="total"><td colspan="7">TOTAL (${T.n} validados)</td><td class="n">${hh(T.horas)}</td><td></td><td class="n">${hh(T.hp)}</td><td class="n">${eur(T.sal)}</td>
           <td></td><td class="n">${eur(T.maq)}</td><td></td><td class="n">${eur(T.prod)}</td><td class="n">${eur(T.tot)}</td><td colspan="2"></td></tr></table>`
+      + (esStaff ? await htmlAnotInforme(f) : '')
       + (rows.length?'':'<p>No hay registros este día.</p>')
       + `<div class="firma">Emitido el ${new Date().toLocaleDateString('es-ES')}. Los pendientes de validar salen en gris y no se suman.</div>`;
     $('diHoja').classList.remove('oculto');
@@ -3341,6 +3408,162 @@ async function guardarUsuario(id){
   toast('Usuario actualizado');
 }
 
+// ---------------------------------------------------------------- ANOTACIONES POR DÍA
+const TIPOS_ANOT={ausencia:'Ausencia', falta_parte:'Falta parte', incidencia:'Incidencia', maquinaria:'Maquinaria', general:'General'};
+const optTiposAnot = v => Object.entries(TIPOS_ANOT).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+let filaSel=null, anotDias={}, perfMapa=null, anotPlegado=false, anotAbiertos=new Set();
+try{ anotPlegado = localStorage.getItem('a70_anotPlegado')==='1'; }catch(e){}
+async function perfilesMapa(){
+  if(!perfMapa){ const {data}=await sb.from('perfiles').select('id,nombre,email,rol'); perfMapa=Object.fromEntries((data||[]).map(u=>[u.id,u])); }
+  return perfMapa;
+}
+const quienAnot = (uid,n) => { const u=perfMapa?.[uid]; const nom=u?(u.nombre||nomUsuario(u.email)):'usuario borrado';
+  return n ? `Administrador ${n} (${esc(nom)})` : (u?.rol==='supervisor' ? `Supervisor (${esc(nom)})` : esc(nom)); };
+const horaAnot = t => { const d=new Date(t), hoy=new Date();
+  return d.toDateString()===hoy.toDateString() ? d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})
+    : d.toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); };
+function htmlNotasDia(fecha){
+  const d=anotDias[fecha]; if(!d||!d.n) return '';
+  return `<span class="nbadge ${d.abiertos?'abierto':''}" title="${d.n} ${d.n===1?'hilo':'hilos'}${d.abiertos?', '+d.abiertos+' abierto'+(d.abiertos>1?'s':''):''}">${d.n}</span>`;
+}
+async function contarNotasDias(fechas){
+  const fs=[...new Set(fechas)].filter(f=>f && !(f in anotDias)); if(!fs.length) return;
+  const {data}=await sb.from('anot_hilos').select('fecha,estado').in('fecha',fs);
+  fs.forEach(f=>anotDias[f]={n:0,abiertos:0});
+  (data||[]).forEach(h=>{ anotDias[h.fecha].n++; if(h.estado==='abierto') anotDias[h.fecha].abiertos++; });
+  fs.forEach(f=>document.querySelectorAll(`#tbFaenas td[data-notas="${f}"]`).forEach(td=>td.innerHTML=htmlNotasDia(f)));
+}
+function refrescarNotasDia(f){ delete anotDias[f]; contarNotasDias([f]); }
+// un clic selecciona el registro (y muestra las anotaciones de su día); otro clic sobre el seleccionado lo abre
+function clicFila(id){
+  if(!esStaff || filaSel===id) return abrirFaena(id);
+  seleccionarFila(filasFaenas.find(r=>r.id===id));
+}
+function seleccionarFila(r){
+  document.querySelectorAll('#tbFaenas tr.selfila').forEach(tr=>tr.classList.remove('selfila'));
+  filaSel = r?.id ?? null;
+  if(r) $('reg_'+r.id)?.classList.add('selfila');
+  pintarAnotPanel(r?.fecha || null);
+}
+let anotPanelFecha=null;
+async function pintarAnotPanel(fecha){
+  if(!esStaff || !$('anotPanel')) return;
+  anotPanelFecha=fecha;
+  if(!fecha){ $('anotPanel').innerHTML='<span class="meta">Selecciona un registro para ver las anotaciones de su día.</span>'; return; }
+  await perfilesMapa();
+  const [h,m]=await Promise.all([sb.from('anot_hilos').select('*').eq('fecha',fecha).order('id'),
+                                 sb.from('anot_mensajes').select('*, anot_hilos!inner(fecha)').eq('anot_hilos.fecha',fecha).order('id')]);
+  if(fecha!==anotPanelFecha) return;
+  const hilos=h.data||[], msgs=m.data||[], ab=hilos.filter(x=>x.estado==='abierto').length;
+  const nd=`${DIAS[aFecha(fecha).getDay()]} ${fechaES(fecha)}`;
+  $('anotPanel').innerHTML = `<div class="anot-cab"><b>📝 Anotaciones del ${nd}</b>
+      <span class="meta" style="margin:0">${hilos.length?`${hilos.length} ${hilos.length===1?'hilo':'hilos'}${ab?`, ${ab} abierto${ab>1?'s':''}`:''}`:'Sin anotaciones'}</span>
+      <span style="flex:1"></span>
+      <button type="button" class="btn sec mini" onclick="nuevoHilo('${fecha}')">+ Nuevo hilo</button>
+      ${hilos.length?`<button type="button" class="btn sec mini" onclick="plegarAnot()" title="${anotPlegado?'Desplegar':'Plegar'}">${anotPlegado?'▾ Ver':'▴ Plegar'}</button>`:''}</div>
+    ${hilos.length && !anotPlegado ? hilos.map(x=>htmlHilo(x, msgs.filter(y=>y.hilo_id===x.id))).join('') : ''}`;
+}
+function plegarAnot(){ anotPlegado=!anotPlegado; try{ localStorage.setItem('a70_anotPlegado', anotPlegado?'1':'0'); }catch(e){} pintarAnotPanel(anotPanelFecha); }
+function htmlHilo(h, msgs){
+  const nomM = m => { const n=[...(m.menciones?.trabajadores||[]).map(i=>'👷 '+nombreDe('trabajadores',i)),
+    ...(m.menciones?.parcelas||[]).map(i=>'📍 '+nombreDe('parcelas',i)), ...(m.menciones?.maquinas||[]).map(i=>'🚜 '+nombreDe('maquinas',i))];
+    return n.length?`<div class="ments">${n.map(esc).join(' · ')}</div>`:''; };
+  return `<div class="hilo ${h.estado==='resuelto'?'resuelto':''}" data-hilo="${h.id}">
+    <div><span class="ttag tt-${h.tipo}">${TIPOS_ANOT[h.tipo]||h.tipo}</span><b>${esc(h.titulo)}</b>
+      <span class="quien">· abierto por ${quienAnot(h.creado_por,h.creado_num)} · ${horaAnot(h.creado)}</span>
+      ${h.estado==='resuelto'?` <span class="etq-res" title="${esc('Por '+quienAnot(h.resuelto_por,h.resuelto_num).replace(/<[^>]+>/g,'')+' · '+horaAnot(h.resuelto_en))}">✓ Resuelto</span>`:''}</div>
+    ${msgs.map(m=>`<div class="msg" data-msg="${m.id}"><span class="txt">${esc(m.texto)}</span> <span class="quien">· ${quienAnot(m.autor,m.num_admin)} · ${horaAnot(m.creado)}${m.por_telegram?' · por Telegram':''}${m.editado?' · editado':''}</span>${m.autor===perfil.id?`<button type="button" class="btn sec mini" style="padding:0 6px" title="Corregir mi mensaje" onclick="editarAnot(${m.id},this)">✎</button>`:''}${nomM(m)}</div>`).join('')}
+    <div class="resp"><input placeholder="Contestar…" data-resp="${h.id}" onkeydown="if(event.key==='Enter'){event.preventDefault();responderAnot(${h.id},this)}">
+      <button type="button" class="btn mini" onclick="responderAnot(${h.id},this)">Enviar</button>
+      <button type="button" class="btn sec mini" onclick="estadoAnot(${h.id},${h.estado!=='resuelto'})">${h.estado==='resuelto'?'Reabrir':'✓ Resuelto'}</button></div></div>`;
+}
+async function tras_anot(fecha){
+  if(fecha) refrescarNotasDia(fecha);
+  if(anotPanelFecha) await pintarAnotPanel(anotPanelFecha);
+  if(!$('v-anotaciones').classList.contains('oculto')) await cargarAnotaciones(true);
+  contadores();
+}
+async function responderAnot(hid, el){
+  const inp=el.closest('.hilo').querySelector('[data-resp]'), t=inp.value.trim(); if(!t) return toast('Escribe la respuesta', true);
+  const {error}=await sb.rpc('anot_responder',{p_hilo:hid, p_texto:t}); if(error) return fallo(error);
+  inp.value=''; await tras_anot(null);
+}
+async function estadoAnot(hid, res){
+  const {error}=await sb.rpc('anot_estado',{p_hilo:hid, p_resuelto:res}); if(error) return fallo(error);
+  const f=document.querySelector(`[data-hilo="${hid}"]`)?.closest('[data-fecha]')?.dataset.fecha || anotPanelFecha;
+  toast(res?'Hilo marcado como resuelto':'Hilo reabierto'); await tras_anot(f);
+}
+async function editarAnot(mid, el){
+  const txt=el.closest('.msg')?.querySelector('.txt')?.textContent?.trim()||'';
+  const n=prompt('Corregir tu mensaje:', txt); if(n===null || n.trim()===txt) return;
+  const {error}=await sb.rpc('anot_editar',{p_msg:mid, p_texto:n}); if(error) return fallo(error);
+  toast('Mensaje corregido'); await tras_anot(null);
+}
+function nuevoHilo(fecha){
+  $('naFecha').value = fecha || anotPanelFecha || hoy(); $('naTipo').innerHTML=optTiposAnot('general');
+  $('naTitulo').value=''; $('naTexto').value=''; $('naFaltan').innerHTML='';
+  $('dAnot').showModal(); $('naTitulo').focus();
+}
+async function quienFalta(){
+  const f=$('naFecha').value; if(!f) return toast('Elige el día', true);
+  const {data,error}=await sb.rpc('quien_falta',{p_fecha:f}); if(error) return fallo(error);
+  if(!data.length){ $('naFaltan').innerHTML='<p class="meta">Todos los que trabajaron los 7 días anteriores tienen registro ese día.</p>'; return; }
+  $('naFaltan').innerHTML = `<div class="meta" style="margin:0 0 4px">Sin registro el ${fechaES(f)} (último día trabajado):</div>
+    ${data.map(w=>`<label class="chk" style="display:inline-flex;margin-right:12px"><input type="checkbox" class="naW" value="${esc(w.nombre)}" checked> ${esc(w.nombre)} <span class="meta" style="margin:0 0 0 4px">(${fechaES(w.ultimo).slice(0,5)})</span></label>`).join('')}
+    <div style="margin-top:4px"><button type="button" class="btn sec mini" onclick="usarFaltan()">Usar en la anotación</button></div>`;
+}
+function usarFaltan(){
+  const ns=[...document.querySelectorAll('.naW:checked')].map(c=>c.value); if(!ns.length) return toast('Marca al menos uno', true);
+  const lista = ns.length===1 ? ns[0] : ns.slice(0,-1).join(', ')+' y '+ns[ns.length-1];
+  $('naTipo').value='falta_parte'; if(!$('naTitulo').value.trim()) $('naTitulo').value='Faltan partes de trabajo';
+  $('naTexto').value=`Faltan partes de ${lista}.`; $('naFaltan').innerHTML='';
+}
+async function guardarHilo(){
+  const f=$('naFecha').value, t=$('naTitulo').value.trim(); if(!f) return toast('Elige el día', true); if(!t) return toast('Escribe el tema', true);
+  const {error}=await sb.rpc('anot_nuevo_hilo',{p_fecha:f, p_tipo:$('naTipo').value, p_titulo:t, p_texto:$('naTexto').value.trim()||null});
+  if(error) return fallo(error);
+  $('dAnot').close(); toast('Hilo abierto'); await tras_anot(f);
+}
+async function avisoAnotRegistro(f){
+  $('dfAnot').classList.add('oculto'); if(!f) return;
+  const {data}=await sb.from('anot_mensajes').select('hilo_id,texto,menciones, anot_hilos!inner(fecha,titulo,estado)').eq('anot_hilos.fecha',f.fecha);
+  const maqs=(await sb.from('diario_maquinas').select('maquina_id').eq('diario_id',f.id)).data?.map(x=>x.maquina_id)||[];
+  const hits=new Map();
+  (data||[]).forEach(m=>{ const mm=m.menciones||{};
+    const q=[]; if((mm.trabajadores||[]).includes(f.trabajador_id)) q.push(nombreDe('trabajadores',f.trabajador_id));
+    if((mm.parcelas||[]).includes(f.parcela_id)) q.push(nombreDe('parcelas',f.parcela_id));
+    maqs.filter(x=>(mm.maquinas||[]).includes(x)).forEach(x=>q.push(nombreDe('maquinas',x)));
+    if(q.length) hits.set(m.hilo_id, {h:m.anot_hilos, q:[...new Set([...(hits.get(m.hilo_id)?.q||[]), ...q])]}); });
+  if(!hits.size) return;
+  $('dfAnot').innerHTML = [...hits.values()].map(x=>`📝 Una anotación de este día nombra a <b>${esc(x.q.join(', '))}</b>: «${esc(x.h.titulo)}»${x.h.estado==='resuelto'?' (resuelto)':''}`).join('<br>');
+  $('dfAnot').classList.remove('oculto');
+}
+// pantalla de Anotaciones
+let anotAbierto=new Set();
+async function cargarAnotaciones(mantener){
+  await perfilesMapa();
+  if(!$('anTipo').options.length || $('anTipo').options.length===1) $('anTipo').innerHTML='<option value="">Todos</option>'+optTiposAnot('');
+  if(!$('anTrab').options.length) $('anTrab').innerHTML=optSel('trabajadores',null,'Todos');
+  if(!mantener) anotAbierto=new Set();
+  let q=sb.from('v_anot_hilos').select('*').order('fecha',{ascending:false}).order('id',{ascending:false}).limit(300);
+  if(vf('anDesde')) q=q.gte('fecha',vf('anDesde')); if(vf('anHasta')) q=q.lte('fecha',vf('anHasta'));
+  if($('anEstado').value) q=q.eq('estado',$('anEstado').value); if($('anTipo').value) q=q.eq('tipo',$('anTipo').value);
+  if(vf('anTrab')) q=q.contains('trabajadores',[Number(vf('anTrab'))]);
+  const b=$('anBuscar').value.trim(); if(b) q=q.or(`titulo.ilike.%${b.replace(/[,()%]/g,' ')}%,textos.ilike.%${b.replace(/[,()%]/g,' ')}%`);
+  const {data,error}=await q; if(error) return fallo(error);
+  $('anCuenta').textContent=`${data.length} ${data.length===1?'hilo':'hilos'}`;
+  const ids=[...anotAbierto].filter(i=>data.some(h=>h.id===i));
+  const msgs = ids.length ? ((await sb.from('anot_mensajes').select('*').in('hilo_id',ids).order('id')).data||[]) : [];
+  $('listaAnot').innerHTML = data.length ? `<div class="tabla"><table><tr><th>Día</th><th>Tipo</th><th>Tema</th><th>Abierto por</th><th class="n">Respuestas</th><th>Último mensaje</th><th>Estado</th></tr>
+    ${data.map(h=>`<tr style="cursor:pointer" onclick="abrirHiloLista(${h.id})" data-fecha="${h.fecha}"><td style="white-space:nowrap">${fechaES(h.fecha)}</td>
+      <td><span class="ttag tt-${h.tipo}">${TIPOS_ANOT[h.tipo]}</span></td><td><b>${esc(h.titulo)}</b></td><td>${quienAnot(h.creado_por,h.creado_num)}</td>
+      <td class="n">${h.respuestas}</td><td style="white-space:nowrap">${horaAnot(h.ultimo)} · ${quienAnot(h.ultimo_autor,h.ultimo_num)}</td>
+      <td>${h.estado==='resuelto'?'<span class="etq-res">✓ Resuelto</span>':'Abierto'}</td></tr>
+      ${anotAbierto.has(h.id)?`<tr data-fecha="${h.fecha}"><td colspan="7" style="background:#f7f9f7">${htmlHilo(h, msgs.filter(m=>m.hilo_id===h.id))}</td></tr>`:''}`).join('')}</table></div>`
+    : '<p class="meta">No hay anotaciones con estos filtros.</p>';
+}
+function abrirHiloLista(id){ anotAbierto.has(id)?anotAbierto.delete(id):anotAbierto.add(id); cargarAnotaciones(true); }
+
 // ---------------------------------------------------------------- BANDEJA DE TELEGRAM
 let bandeja=[], bdMensajes={};
 async function cargarBandeja(){
@@ -3548,10 +3771,10 @@ async function cargarEliminados(){
 let usuariosLista=[], tgEstado=null, tgSondeo=null;
 const hhmm = t => t ? String(t).slice(0,5) : '';
 function htmlAvisosUsuario(u){
-  const v=!!u.telegram_chat_id, adm=u.rol==='admin';
+  const v=!!u.telegram_chat_id, adm=u.rol==='admin'||u.rol==='supervisor';
   return `<div class="tgu">
     ${v ? `<b title="Chat de Telegram vinculado: puede enviar registros${adm?' y recibe los avisos que marque':''}">✅ ${esc(u.telegram_nombre||'Vinculado')}</b>` : '<span class="meta" style="margin:0">Sin vincular</span>'}
-    ${adm ? `<label class="chk"><input type="checkbox" id="uv_${u.id}" ${u.aviso_telegram&&v?'checked':''} ${v?'':'disabled'}> Recibe avisos</label>
+    ${adm ? `<label class="chk" title="${u.rol==='admin'?'Partes de los trabajadores y anotaciones':'Anotaciones nuevas y respuestas a las suyas'}"><input type="checkbox" id="uv_${u.id}" ${u.aviso_telegram&&v?'checked':''} ${v?'':'disabled'}> Recibe avisos</label>
     <span title="Fuera de este horario los avisos esperan y llegan al empezar el horario. Vacío: a cualquier hora">De
       <input type="time" id="ud_${u.id}" value="${hhmm(u.aviso_desde)}"> a <input type="time" id="uh_${u.id}" value="${hhmm(u.aviso_hasta)}"></span>` : ''}
     ${v ? `<button type="button" class="btn sec mini" onclick="pruebaTelegram('${u.id}')">Prueba</button>
