@@ -75,6 +75,12 @@ span.falta{padding:0 4px;border-radius:4px}
 .bdprod{display:flex;gap:4px;align-items:center;margin-bottom:3px}
 .bdprod input{width:80px}
 .bdalias{font-size:12px;margin-top:4px}
+.cbx{position:relative}
+.cbx-in.falta{border-color:#c0392b}
+.cbx-lista{position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid var(--borde);border-radius:8px;max-height:260px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.cbx-op{padding:6px 10px;cursor:pointer;font-size:14px}
+.cbx-op.act,.cbx-op:hover{background:#e3efe0}
+.cbx-vacio{padding:6px 10px;color:#888;font-size:13px}
 .cbadge{display:inline-block;padding:1px 7px;border-radius:6px;background:#fdf0d5;color:#8a5a00;font-size:12px;cursor:pointer;white-space:nowrap;border:0}
 .hver{border:1px solid var(--borde,#ddd);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px}
 .hver h4{margin:0 0 4px;font-size:14px}
@@ -450,6 +456,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
       <label>Cultivo<select id="ffCultivo"></select></label>
       <label>Faena<select id="ffFaena"></select></label>
       <label>Producto<select id="ffProducto"></select></label>
+      <label class="staff" style="flex:0 1 150px" title="Día en que se metió el registro por primera vez (los importados no cuentan)">Registrado desde<input type="date" id="ffRegDesde"></label>
+      <label class="staff" style="flex:0 1 150px">Registrado hasta<input type="date" id="ffRegHasta"></label>
       <label style="flex:0 1 200px">Estado<select id="ffEstado">
         <option value="">Todos</option><option value="pend">Pendientes de validar</option>
         <option value="ok">Validados</option><option value="borrar">Marcados para borrar</option></select></label>
@@ -803,6 +811,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <div id="mBarra" class="fila" style="margin-bottom:10px">
       <label style="flex:2"><input id="mBuscar" placeholder="Buscar…" oninput="pintarMaestro()"></label>
       <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="mInactivos" onchange="pintarMaestro()">Ver inactivos</label>
+      <button class="btn sec oculto" id="mPropuesta" onclick="proponerFaenas()" title="Asignar cultivos a las faenas según con qué cultivos se han usado en el Diario">🌱 Proponer cultivos según el histórico</button>
       <button class="btn" onclick="editarMaestro()">+ Añadir</button>
     </div>
     <div id="listaMaestro" class="tabla"></div>
@@ -995,6 +1004,15 @@ dialog h2{margin:0 0 10px;font-size:18px}
 
 <!-- DIÁLOGO MAESTRO -->
 <!-- ALTA RÁPIDA (proveedor, materia activa…) desde otro formulario -->
+<dialog id="dPropFaenas" style="max-width:1100px;width:95vw">
+  <form class="cuerpo" method="dialog" onsubmit="return false">
+    <h2>🌱 Cultivos de las faenas según el histórico</h2>
+    <div id="pfCuerpo"></div>
+    <div class="pie"><button type="button" class="btn sec" onclick="dPropFaenas.close()">Cerrar</button>
+      <button type="button" class="btn" onclick="aplicarPropuesta()">Aplicar las marcadas</button></div>
+  </form>
+</dialog>
+
 <dialog id="dAnot">
   <form class="cuerpo" method="dialog" onsubmit="return false">
     <h2>📝 Nuevo hilo de anotaciones</h2>
@@ -1064,7 +1082,7 @@ const SUPABASE_URL = 'https://uducvdpewerspqupukfh.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_vFEElMw4VdUq8Hh9PmARig_nXtXQZb4';
 // =====================================================================
 
-const VERSION = '9.8 · 25/12/2026';
+const VERSION = '9.9 · 29/12/2026';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1304,6 +1322,7 @@ const nombreDe = (t,id) => { const r=(M[t]||[]).find(x=>x.id==id); return r ? (t
 
 async function cargarMaestros(){
   const tablas = [...Object.keys(DEF), 'peonadas', 'campanas', 'producto_materias'];
+  M.faena_cultivos = await todo(()=>sb.from('faena_cultivos').select('*'));
   M.anchos_columnas = await todo(()=>sb.from('anchos_columnas').select('*').order('informe'));
   await Promise.all(tablas.map(async t=>{
     const ord = {peonadas:'desde', campanas:'fecha_inicio', producto_materias:'id'}[t] || 'nombre';
@@ -1358,6 +1377,7 @@ function pintarSubMaestros(){
 }
 function pintarMaestro(){
   $('mBarra').classList.toggle('oculto', ['peonadas','anchos','campanas'].includes(maestroActual));
+  $('mPropuesta').classList.toggle('oculto', maestroActual!=='faenas');
   if(maestroActual==='peonadas') return pintarPeonadas();
   if(maestroActual==='campanas') return pintarCampanas();
   if(maestroActual==='anchos') return pintarAnchos();
@@ -1365,7 +1385,8 @@ function pintarMaestro(){
   const filas = M[maestroActual].filter(r=>(inact||r.activo) && JSON.stringify(r).toLowerCase().includes(q));
   const cols = d.campos.filter(c=>c.t!=='textarea');
   const val = (c,r)=> c.t==='ref' ? esc(nombreDe(c.ref,r[c.k])) : c.t==='number'&&r[c.k]!=null ? num(r[c.k],c.d) : c.t==='select' ? esc((c.ops.find(o=>o[0]===r[c.k])||[,r[c.k]])[1]) : esc(r[c.k]);
-  let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${d.tarifa?`<th class="n">Tarifa actual</th><th>Vigente desde</th>`:''}<th></th></tr>`;
+  const fae = maestroActual==='faenas';
+  let h = `<table><tr>${cols.map(c=>`<th>${c.l}</th>`).join('')}${fae?'<th>Cultivos</th>':''}${d.tarifa?`<th class="n">Tarifa actual</th><th>Vigente desde</th>`:''}<th></th></tr>`;
   for(const r of filas){
     let tv='', tdesde='';
     if(d.tarifa){
@@ -1374,7 +1395,7 @@ function pintarMaestro(){
       tv = t ? d.tarifa.valores.filter(v=>!v.solo||v.solo===r.tipo).map(v=>t[v.k]!=null?`${numT(t[v.k],v.d)} ${v.l}`:'').filter(Boolean).join('<br>')
              : '<span class="aviso">sin tarifa</span>';
     }
-    h += `<tr class="${r.activo?'':'inactivo'}">${cols.map(c=>`<td${c.t==='number'?' class="n"':''}>${val(c,r)}</td>`).join('')}
+    h += `<tr class="${r.activo?'':'inactivo'}">${cols.map(c=>`<td${c.t==='number'?' class="n"':''}>${val(c,r)}</td>`).join('')}${fae?`<td>${esc(cultivosDeFaena(r.id).join(', '))||'<span class="meta" style="margin:0">Común</span>'}</td>`:''}
       ${d.tarifa?`<td class="n">${tv}</td><td>${tdesde}</td>`:''}
       <td>${r.borrar_solicitado?'<span class="etq borrar">borrar</span>':''}<button class="btn sec mini" onclick="editarMaestro(${r.id})">Editar</button></td></tr>`;
   }
@@ -1496,7 +1517,7 @@ function irCrearCampana(pid, n){
 }
 
 // ---------------------------------------------------------------- COPIA DE SEGURIDAD (zip con Excel + PDF + módulo VBA)
-const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','trabajadores','maquinas','productos','tipos_materia','plagas',
+const TABLAS_COPIA=['parcelas','cultivos','grupos_faena','faenas','faena_cultivos','trabajadores','maquinas','productos','tipos_materia','plagas',
   'materias_activas','producto_materias','proveedores','perfiles','tarifas_trabajador','tarifas_maquina','precios_producto','peonadas',
   'campanas','diario','diario_productos','diario_maquinas','diario_historial','diario_hechos','tg_mensajes','diario_bandeja','anot_hilos','anot_mensajes','eventos','evento_productos','evento_hechos','facturas','albaranes','albaran_lineas','ajustes_existencias','producto_movimientos','anchos_columnas'];
 const VBA_COPIA="Attribute VB_Name = \"ImportarCopiaA70\"\nOption Compare Database\nOption Explicit\n\n' ------------------------------------------------------------------\n'  AgroGestion A70 - Importar la copia de seguridad en Access\n'  1. Descomprime el .zip de la copia en una carpeta.\n'  2. En Access: Herramientas de base de datos > Visual Basic >\n'     Archivo > Importar archivo... > ImportarCopiaA70.bas\n'  3. Ejecuta ImportarCopiaA70 (F5) y elige AgroGestion_datos.xlsx\n'  Cada hoja del Excel se importa en una tabla PREFIJO & nombre de la hoja.\n'  Si esa tabla ya existe, se SUSTITUYE (solo las que empiezan por PREFIJO).\n' ------------------------------------------------------------------\nPrivate Const PREFIJO As String = \"a70_\"\n\nPublic Sub ImportarCopiaA70()\n    Dim fd As Object, ruta As String\n    Set fd = Application.FileDialog(3)            ' 3 = msoFileDialogFilePicker\n    fd.Title = \"Elige el archivo AgroGestion_datos.xlsx de la copia\"\n    fd.AllowMultiSelect = False\n    fd.Filters.Clear\n    fd.Filters.Add \"Libro de Excel\", \"*.xlsx\"\n    If fd.Show = 0 Then Exit Sub\n    ruta = fd.SelectedItems(1)\n\n    ' Nombres de las hojas del libro (Excel sin referencia: enlace tardio)\n    Dim xl As Object, wb As Object, sh As Object\n    Dim hojas As New Collection\n    Set xl = CreateObject(\"Excel.Application\")\n    Set wb = xl.Workbooks.Open(ruta, False, True)\n    For Each sh In wb.Worksheets\n        hojas.Add sh.Name\n    Next sh\n    wb.Close False\n    xl.Quit\n    Set sh = Nothing: Set wb = Nothing: Set xl = Nothing\n\n    Dim i As Long, n As Long, nombre As String, tabla As String, errores As String\n    DoCmd.Hourglass True\n    DoCmd.SetWarnings False\n    On Error GoTo ErrHoja\n    For i = 1 To hojas.Count\n        nombre = hojas(i)\n        tabla = PREFIJO & nombre\n        If ExisteTabla(tabla) Then DoCmd.DeleteObject acTable, tabla\n        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12Xml, tabla, ruta, True, nombre & \"!\"\n        n = n + 1\nSiguiente:\n    Next i\n    On Error GoTo 0\n    DoCmd.SetWarnings True\n    DoCmd.Hourglass False\n    If Len(errores) > 0 Then\n        MsgBox n & \" tablas importadas.\" & vbCrLf & vbCrLf & \"Con error:\" & errores, vbExclamation, \"Copia AgroGestion A70\"\n    Else\n        MsgBox n & \" tablas importadas con el prefijo \" & PREFIJO & \".\", vbInformation, \"Copia AgroGestion A70\"\n    End If\n    Exit Sub\n\nErrHoja:\n    errores = errores & vbCrLf & \"  \" & nombre & \": \" & Err.Description\n    Resume Siguiente\nEnd Sub\n\nPrivate Function ExisteTabla(ByVal nombre As String) As Boolean\n    Dim td As Object\n    For Each td In CurrentDb.TableDefs\n        If StrComp(td.Name, nombre, vbTextCompare) = 0 Then ExisteTabla = True: Exit Function\n    Next td\nEnd Function\n";
@@ -1721,7 +1742,7 @@ function editarMaestro(id){
   const d=DEF[maestroActual]; maestroEdit = id ? M[maestroActual].find(r=>r.id===id) : null;
   const r = maestroEdit || {activo:true, ...Object.fromEntries(d.campos.filter(c=>c.def!=null).map(c=>[c.k,c.def]))};
   $('dmTitulo').textContent = (id?'Editar':'Nuevo')+' · '+d.titulo;
-  $('dmCampos').innerHTML = camposMaestro(d, r, 'dm_') + `<label class="chk"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`
+  $('dmCampos').innerHTML = camposMaestro(d, r, 'dm_') + (maestroActual==='faenas' ? htmlCultivosFaena(id) : '') + `<label class="chk"><input type="checkbox" id="dm_activo" ${r.activo?'checked':''}>Activo</label>`
     + (id?`<label class="chk"><input type="checkbox" id="dm_borrar" ${r.borrar_solicitado?'checked':''}>Solicitar borrado al administrador</label>`:'');
   $('dmBorrar').classList.toggle('oculto', !(esAdmin && id));
   pintarTarifas(); pintarComposicion();
@@ -1774,6 +1795,12 @@ async function guardarMaestro(){
   if(i>=0) lista[i]=data; else lista.push(data);
   lista.sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
   if(maestroCtx) maestroCtx.id=data.id;
+  if(maestroActual==='faenas'){
+    const cs = $('fcComun').checked ? [] : [...document.querySelectorAll('.fcCult:checked')].map(c=>c.value);
+    if(!$('fcComun').checked && !cs.length) toast('Sin cultivos marcados: la faena queda como común', true);
+    const r2=await sb.rpc('faena_cultivos_guardar',{p_faena:data.id, p_cultivos:cs}); if(r2.error) return fallo(r2.error);
+    M.faena_cultivos = M.faena_cultivos.filter(x=>x.faena_id!==data.id).concat(cs.map(c=>({faena_id:data.id, cultivo:c})));
+  }
   rellenarSelects(); pintarMaestro(); toast('Guardado'); contadores();
   if(!maestroEdit && d.tarifa){ maestroEdit=data; editarMaestro(data.id);
     if(maestroCtx) toast('Producto guardado. Añade su composición y su precio si quieres, y pulsa Cerrar para volver'); }
@@ -1806,7 +1833,8 @@ let pagina=0; const TAM=100; let filasFaenas=[]; let offsetDiario=0, totalFiltro
 function filtrosDiario(){
   const p={desde:vf('ffDesde'), hasta:vf('ffHasta'), campana:vf('ffCampana'), trabajador_id:esStaff?vf('ffTrab'):null,
            parcela_id:vf('ffParcela'), cultivo_id:vf('ffCultivo'), faena_id:vf('ffFaena'), producto_id:vf('ffProducto'), ...estadoP($('ffEstado').value),
-           modificados: esStaff && $('ffModif').checked ? true : null};
+           modificados: esStaff && $('ffModif').checked ? true : null,
+           reg_desde: esStaff ? vf('ffRegDesde') : null, reg_hasta: esStaff ? vf('ffRegHasta') : null};
   for(const k in p) if(p[k]==null) delete p[k];
   return p;
 }
@@ -1818,6 +1846,7 @@ function aplicarFiltros(q){
   if(p.producto_id) q=q.contains('producto_ids',[Number(p.producto_id)]);
   if(p.validada!==undefined) q=q.eq('validada',p.validada); if(p.borrar) q=q.eq('borrar_solicitado',true);
   if(p.modificados) q=q.gt('cambios',0);
+  if(p.reg_desde) q=q.gte('registrado_dia',p.reg_desde); if(p.reg_hasta) q=q.lte('registrado_dia',p.reg_hasta);
   return q;
 }
 // Orden estándar de los listados: fecha (la más reciente primero), trabajador A-Z y hora de inicio (sin hora, al final).
@@ -1830,7 +1859,7 @@ const cmpTrabHora = (a,b) => String(a.trabajador||'').localeCompare(String(b.tra
   || (a.hora_inicio?0:1)-(b.hora_inicio?0:1) || String(a.hora_inicio||'').localeCompare(String(b.hora_inicio||'')) || a.id-b.id;
 const COLS_DIARIO=[['fecha','Fecha'],['punteado','Punteado','c'],['cambios','Cambios','c'],['notas','📝','c'],['parcela','Parcela'],['faena','Faena'],['trabajador','Trabajador'],['personas','Personas','n'],
   ['hora_inicio','H_inicio'],['hora_fin','H_fin'],['horas','Horas','n'],['salario','Salario','n'],['campana_numero','Campaña'],
-  ['observaciones','Observaciones'],['maquina','Maquinaria'],['productos','Producto']];
+  ['observaciones','Observaciones'],['maquina','Maquinaria'],['productos','Producto'],['creado','Registrado']];
 function ordenarDiario(col){
   ordDiario = ordDiario.col===col ? {col, asc:!ordDiario.asc} : {col, asc:col!=='fecha'};
   cargarFaenas(true);
@@ -1934,8 +1963,12 @@ function filaDiario(f){
     <td>${f.campana_numero}${f.campana_id?'':'*'}</td>
     <td class="obs" title="${esc(f.observaciones||'')}">${esc(f.observaciones||'')}</td>
     <td>${esc(f.maquina||'')}</td>
-    <td class="prod" title="${esc((f.productos||'').replace(/\n/g,', '))}">${esc((f.productos||'').replace(/\n/g,', '))}</td></tr>`;
+    <td class="prod" title="${esc((f.productos||'').replace(/\n/g,', '))}">${esc((f.productos||'').replace(/\n/g,', '))}</td>
+    <td>${htmlRegistrado(f)}</td></tr>`;
 }
+const fechaHora = t => new Date(t).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const htmlRegistrado = f => f.importado ? '<span class="meta" style="margin:0">importado</span>'
+  : `${fechaHora(f.creado)}${f.creado_por_nombre?' · '+esc(f.creado_por_nombre):''}`;
 async function resumenFaenas(){
   const seq=seqDiario;
   const {data,error}=await sb.rpc('totales_diario',{p:filtrosDiario()});
@@ -2111,7 +2144,7 @@ function asegurarOpcion(sel, t, id){
 }
 function cultivoDeCampana(){
   const cp=campanaDe($('dfParcela').value, $('dfFecha').value);
-  if(cp?.definida && !$('dfCultivo').disabled){ asegurarOpcion('dfCultivo','cultivos',cp.cultivo_id); $('dfCultivo').value=cp.cultivo_id; }
+  if(cp?.definida && !$('dfCultivo').disabled){ asegurarOpcion('dfCultivo','cultivos',cp.cultivo_id); $('dfCultivo').value=cp.cultivo_id; faenasFormulario(); }
 }
 ['dfFecha','dfParcela'].forEach(id=>$(id).addEventListener('change', ()=>{ cultivoDeCampana(); recalcular(); }));
 $('dfPlus').addEventListener('input', ()=>{ $('dfPlus').dataset.tocado='1'; });
@@ -2120,10 +2153,11 @@ $('dfPlus').addEventListener('input', ()=>{ $('dfPlus').dataset.tocado='1'; });
 });
 
 async function abrirFaena(id){
+  if(esStaff) await perfilesMapa();
   faenaEdit=null; lineasOrig=[]; $('lnProd').innerHTML='';
   if(!esStaff && !perfil.trabajador_id) return toast('Tu usuario no está vinculado a un trabajador', true);
   $('dfTrab').innerHTML = esStaff ? opciones('trabajadores',false,'— trabajador —') : opciones('trabajadores',true);
-  $('dfTipo').innerHTML=opciones('faenas',false,'— faena —');
+  $('dfTipo').innerHTML=optFaenas(null, null, '— faena —'); buscador('dfTipo', 'Escribe para buscar la faena…');
   $('dfParcela').innerHTML=opciones('parcelas',false,'— parcela —');
   $('dfCultivo').innerHTML=opciones('cultivos',false,'(sin cultivo)');
   let f={fecha:hoy(), trabajador_id: esStaff?'':perfil.trabajador_id, personas:1, peonada:false}, maqIds=[];
@@ -2143,7 +2177,7 @@ async function abrirFaena(id){
   $('dfTitulo').textContent = id ? 'Registro del '+fechaES(f.fecha) : (esStaff ? 'Nuevo registro' : 'Nuevo parte de trabajo');
   $('dfFecha').min = esStaff ? '' : sumarDias(hoy(),-7); $('dfFecha').max = esStaff ? '' : hoy();
   $('dfFecha').value=f.fecha; $('dfTrab').value=f.trabajador_id??''; $('dfPersonas').value=f.personas??1;
-  $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??'';
+  $('dfParcela').value=f.parcela_id??''; $('dfCultivo').value=f.cultivo_id??''; $('dfTipo').value=f.faena_id??''; faenasFormulario();
   $('dfSup').value=f.superficie_ha??''; $('dfIni').value=hora(f.hora_inicio); $('dfFin').value=hora(f.hora_fin);
   $('dfPeonada').checked=!!f.peonada; $('dfObs').value=f.observaciones??'';
   $('dfDesc').value=f.descanso_min??0; $('dfCierre').value='';
@@ -2168,6 +2202,7 @@ async function abrirFaena(id){
   $('dfEstado').innerHTML = !id ? (esStaff?'':'<span class="etq pend">Quedará pendiente de validar</span>')
     : (f.validada?'<span class="etq ok">Validada</span>':'<span class="etq pend">Pendiente de validar</span>')
       + (f.borrar_solicitado?'<span class="etq borrar">Solicitado borrar</span>':'')
+      + (esStaff && !f.importado ? `<span class="meta" style="margin-left:8px">Registrado el ${fechaHora(f.creado)}${perfMapa?.[f.creado_por] ? ' por '+esc(perfMapa[f.creado_por].nombre||nomUsuario(perfMapa[f.creado_por].email)) : ''}</span>` : '')
       + (f.importado ? `<div class="meta" style="margin-top:4px">📥 Importado del sistema anterior (nº ${f.codigo_origen}) · importe original ${eur(f.importe_importado)}${f.unidades!=null?` · ${num(f.unidades,3)} ud × ${num(f.precio_unidad,3)} €`:''}. Se puede reclasificar y añadir máquina o productos; <b>personas, horas y salario no se modifican</b>.</div>`
          : !editable?'<span class="meta"> Ya validada: no se puede modificar</span>':'');
   recalcular();
@@ -2721,7 +2756,7 @@ function filaRev(r){
     <td><input type="number" min="1" step="1" data-k="personas" value="${r.personas}" ${man?'':'disabled'} style="width:58px"></td>
     <td><select data-k="parcela_id">${optSel('parcelas', r.parcela_id)}</select></td>
     <td><select data-k="cultivo_id">${optSel('cultivos', r.cultivo_id, '—')}</select></td>
-    <td><select data-k="faena_id">${optSel('faenas', r.faena_id)}</select></td>
+    <td><select data-k="faena_id">${optFaenas(r.faena_id, r.cultivo_id)}</select></td>
     <td class="c" title="${esc(textoCampanaReg(r))}">${r.campana_numero}${r.campana_id?'':'<small>*</small>'}</td>
     <td><input type="time" data-k="hora_inicio" value="${hora(r.hora_inicio)}"></td>
     <td class="c"><input type="checkbox" data-k="peonada" ${r.peonada?'checked':''}></td>
@@ -2856,8 +2891,9 @@ function facetas(rows, dims, sel){
 }
 const rangoAnio = (x,campo,y) => y ? x.gte(campo,y+'-01-01').lte(campo,y+'-12-31') : x;
 const PROG={
-  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',cultivo_id:'ffCultivo',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado','ffModif'],
-             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),campana:vf('ffCampana'),...estadoP($('ffEstado').value),modificados:$('ffModif').checked?true:null})},
+  faenas:   {dims:{trabajador_id:'ffTrab',parcela_id:'ffParcela',cultivo_id:'ffCultivo',faena_id:'ffFaena',producto_id:'ffProducto'}, otros:['ffDesde','ffHasta','ffCampana','ffEstado','ffModif','ffRegDesde','ffRegHasta'],
+             base:()=>({desde:vf('ffDesde'),hasta:vf('ffHasta'),campana:vf('ffCampana'),...estadoP($('ffEstado').value),modificados:$('ffModif').checked?true:null,
+                        reg_desde:vf('ffRegDesde'),reg_hasta:vf('ffRegHasta')})},
   revision: {dims:{trabajador_id:'rvTrab',parcela_id:'rvParcela'}, otros:['rvDesde','rvHasta'],
              base:()=>({desde:vf('rvDesde'),hasta:vf('rvHasta'),validada:false})},
   detalle:  {dims:{parcela_id:'dtParcela',cultivo_id:'dtCultivo',faena_id:'dtTipo',trabajador_id:'dtTrab'}, otros:['dtDesde','dtHasta','dtCampana','dtEstado'],
@@ -3408,6 +3444,110 @@ async function guardarUsuario(id){
   toast('Usuario actualizado');
 }
 
+// ---------------------------------------------------------------- FAENAS POR CULTIVO
+const nombresCultivo = () => [...new Set(M.cultivos.filter(c=>c.activo).map(c=>c.nombre))].sort((a,b)=>a.localeCompare(b,'es'));
+const cultivosDeFaena = id => M.faena_cultivos.filter(x=>x.faena_id===id).map(x=>x.cultivo).sort((a,b)=>a.localeCompare(b,'es'));
+// ¿Sale la faena para ese cultivo? Sin cultivo elegido: todas. Faena sin cultivos: común.
+function faenaParaCultivo(faenaId, cultivoId){
+  if(!cultivoId) return true;
+  const cs=cultivosDeFaena(faenaId); if(!cs.length) return true;
+  const c=M.cultivos.find(x=>x.id===Number(cultivoId)); return !c || cs.includes(c.nombre);
+}
+function optFaenas(val, cultivoId, vacio){
+  return (vacio!==undefined?`<option value="">${vacio}</option>`:'') + M.faenas.filter(r=>(r.activo && faenaParaCultivo(r.id, cultivoId)) || r.id===val)
+    .map(r=>`<option value="${r.id}" ${r.id===val?'selected':''}>${esc(r.nombre)}</option>`).join('');
+}
+function htmlCultivosFaena(id){
+  const cs=id?cultivosDeFaena(id):[], comun=!cs.length;
+  return `<div style="border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin:6px 0">
+    <b style="font-size:14px">Cultivos de esta faena</b> <span class="meta" style="margin:0">(en el formulario del Diario solo sale para estos cultivos)</span>
+    <div><label class="chk"><input type="checkbox" id="fcComun" ${comun?'checked':''} onchange="document.querySelectorAll('.fcCult').forEach(c=>c.disabled=this.checked)"> <b>Común</b> (todos los cultivos)</label></div>
+    <div style="display:flex;flex-wrap:wrap;gap:2px 14px">${nombresCultivo().map(n=>`<label class="chk"><input type="checkbox" class="fcCult" value="${esc(n)}" ${cs.includes(n)?'checked':''} ${comun?'disabled':''}> ${esc(n)}</label>`).join('')}</div></div>`;
+}
+// propuesta según el histórico
+let propFaenas=[];
+async function proponerFaenas(){
+  const {data,error}=await sb.rpc('faenas_propuesta'); if(error) return fallo(error);
+  propFaenas=data.map(f=>{ const tot=f.cultivos.reduce((s,c)=>s+Number(c.registros),0);
+    const sel=f.cultivos.filter(c=>tot && c.registros/tot>=0.10).map(c=>c.cultivo);
+    return {...f, tot, sel, comun: !sel.length || sel.length>=4}; });
+  $('pfCuerpo').innerHTML = !propFaenas.length ? '<p>Todas las faenas activas tienen ya sus cultivos asignados.</p>' : `
+    <p class="meta" style="margin-top:0">Faenas que aún son comunes y con qué cultivos se han usado en el Diario. Se proponen los cultivos con al menos el 10 % de sus registros
+    (lo demás suelen ser errores antiguos); si salen 4 o más, o no tiene registros con cultivo, se propone dejarla <b>común</b>. Revisa, cambia lo que quieras y pulsa <b>Aplicar</b>.</p>
+    <div class="fila" style="margin-bottom:6px"><button type="button" class="btn sec mini" onclick="document.querySelectorAll('.pfApl').forEach(c=>c.checked=true)">Marcar todas</button>
+      <button type="button" class="btn sec mini" onclick="document.querySelectorAll('.pfApl').forEach(c=>c.checked=false)">Desmarcar todas</button>
+      <button type="button" class="btn sec mini" onclick="document.querySelectorAll('.pfApl').forEach(c=>c.checked=!c.closest('tr').querySelector('.pfCom').checked)">Marcar solo las que no quedan comunes</button></div>
+    <div class="tabla" style="max-height:60vh"><table><tr><th>Aplicar</th><th>Faena</th><th class="n">Registros</th><th>Común</th><th>Cultivos con los que se ha usado</th></tr>
+    ${propFaenas.map((f,i)=>`<tr data-i="${i}"><td class="c"><input type="checkbox" class="pfApl" ${f.comun?'':'checked'}></td><td><b>${esc(f.faena)}</b></td><td class="n">${num(f.registros,0)}</td>
+      <td class="c"><input type="checkbox" class="pfCom" ${f.comun?'checked':''} onchange="this.closest('tr').querySelectorAll('.pfC').forEach(c=>c.disabled=this.checked)"></td>
+      <td>${f.cultivos.map(c=>`<label class="chk" style="display:inline-flex;margin-right:10px"><input type="checkbox" class="pfC" value="${esc(c.cultivo)}" ${f.sel.includes(c.cultivo)?'checked':''} ${f.comun?'disabled':''}>
+        ${esc(c.cultivo)} <span class="meta" style="margin:0 0 0 3px">${num(c.registros,0)} · ${f.tot?Math.round(c.registros*100/f.tot):0} %</span></label>`).join('')||'<span class="meta" style="margin:0">sin registros con cultivo</span>'}
+        ${f.sin_cultivo>0?`<span class="meta" style="margin:0"> · ${num(f.sin_cultivo,0)} sin cultivo</span>`:''}</td></tr>`).join('')}</table></div>`;
+  $('dPropFaenas').showModal();
+}
+async function aplicarPropuesta(){
+  const lista=[...document.querySelectorAll('#pfCuerpo tr[data-i]')].filter(tr=>tr.querySelector('.pfApl').checked).map(tr=>{
+    const f=propFaenas[Number(tr.dataset.i)], com=tr.querySelector('.pfCom').checked;
+    return {faena_id:f.faena_id, cultivos: com?[]:[...tr.querySelectorAll('.pfC:checked')].map(c=>c.value)}; }).filter(x=>x.cultivos.length);
+  if(!lista.length) return toast('No hay ninguna faena marcada con cultivos', true);
+  if(!confirm(`¿Asignar cultivos a ${lista.length} ${lista.length===1?'faena':'faenas'}?`)) return;
+  const {error}=await sb.rpc('faena_cultivos_varios',{p:lista}); if(error) return fallo(error);
+  M.faena_cultivos = await todo(()=>sb.from('faena_cultivos').select('*'));
+  $('dPropFaenas').close(); pintarMaestro(); toast(`Cultivos asignados a ${lista.length} ${lista.length===1?'faena':'faenas'}`);
+}
+
+// ---------------------------------------------------------------- BUSCADOR EN UNA LISTA (escribir para filtrar)
+const normTxt = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function buscador(selId, placeholder){
+  const sel=$(selId); if(sel.dataset.buscador) return;
+  sel.dataset.buscador='1'; sel.style.display='none';
+  const caja=document.createElement('div'); caja.className='cbx';
+  caja.innerHTML=`<input type="text" class="cbx-in" autocomplete="off" placeholder="${esc(placeholder||'Escribe para buscar…')}"><div class="cbx-lista oculto"></div>`;
+  sel.insertAdjacentElement('afterend', caja);
+  const inp=caja.querySelector('input'), lista=caja.querySelector('.cbx-lista'); let act=-1, vis=[];
+  const pintar = q => {
+    const ps=normTxt(q).split(/\s+/).filter(Boolean);
+    vis=[...sel.options].filter(o=>o.value && ps.every(p=>normTxt(o.text).includes(p)));
+    act = vis.length ? 0 : -1;
+    lista.innerHTML = vis.length ? vis.slice(0,200).map((o,i)=>`<div class="cbx-op${i===act?' act':''}" data-v="${o.value}">${esc(o.text)}</div>`).join('')
+      : '<div class="cbx-vacio">Ninguna coincide</div>';
+    lista.classList.remove('oculto');
+  };
+  const elegir = v => { sel.value=v; sel.dispatchEvent(new Event('change',{bubbles:true})); sinc(); lista.classList.add('oculto'); };
+  const sinc = () => { inp.value = sel.value ? (sel.selectedOptions[0]?.text||'') : ''; inp.classList.toggle('falta', sel.required && !sel.value); };
+  inp.addEventListener('focus', ()=>{ inp.select(); pintar(''); });
+  inp.addEventListener('click', ()=>{ if(lista.classList.contains('oculto')){ inp.select(); pintar(''); } });
+  inp.addEventListener('input', ()=>pintar(inp.value));
+  inp.addEventListener('keydown', e=>{
+    const ops=lista.querySelectorAll('.cbx-op');
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!ops.length) return;
+      act=(act+(e.key==='ArrowDown'?1:-1)+ops.length)%ops.length; ops.forEach((o,i)=>o.classList.toggle('act',i===act)); ops[act].scrollIntoView({block:'nearest'}); }
+    else if(e.key==='Enter'){ e.preventDefault(); if(act>=0 && ops[act]) elegir(ops[act].dataset.v); }
+    else if(e.key==='Escape'){ if(!lista.classList.contains('oculto')){ e.preventDefault(); e.stopPropagation(); sinc(); lista.classList.add('oculto'); } }
+  });
+  lista.addEventListener('mousedown', e=>{ const o=e.target.closest('.cbx-op'); if(o){ e.preventDefault(); elegir(o.dataset.v); } });
+  inp.addEventListener('blur', ()=>{ setTimeout(()=>{ lista.classList.add('oculto');
+    if(!inp.value.trim()){ if(sel.value){ sel.value=''; sel.dispatchEvent(new Event('change',{bubbles:true})); } }
+    sinc(); }, 120); });
+  sel._sinc = sinc;
+  sinc();
+}
+const sincBuscador = id => $(id)._sinc?.();
+// lista de faenas del formulario del Diario según el cultivo elegido
+function faenasFormulario(){
+  const v=Number($('dfTipo').value)||null;
+  $('dfTipo').innerHTML=optFaenas(v, $('dfCultivo').value, '— faena —');
+  if(v) $('dfTipo').value=v;
+  sincBuscador('dfTipo');
+}
+$('dfCultivo').addEventListener('change', faenasFormulario);
+// Revisar registros: al cambiar el cultivo de una fila, su lista de faenas
+document.addEventListener('change', e=>{
+  const c=e.target.closest('#rvTabla select[data-k="cultivo_id"]'); if(!c) return;
+  const f=c.closest('tr').querySelector('select[data-k="faena_id"]'), v=Number(f.value)||null;
+  f.innerHTML=optFaenas(v, c.value); if(v) f.value=v;
+});
+
 // ---------------------------------------------------------------- ANOTACIONES POR DÍA
 const TIPOS_ANOT={ausencia:'Ausencia', falta_parte:'Falta parte', incidencia:'Incidencia', maquinaria:'Maquinaria', general:'General'};
 const optTiposAnot = v => Object.entries(TIPOS_ANOT).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
@@ -3622,7 +3762,7 @@ function filaBandeja(b, edit){
       ${aprox('trabajador','trabajadores',b.trabajador_id)}</td>
     <td class="${F('parcela')}">${sel('parcela_id','parcelas','— parcela —')}${aprox('parcela','parcelas',b.parcela_id)}</td>
     <td>${sel('cultivo_id','cultivos','(sin cultivo)')}${aprox('cultivo','cultivos',b.cultivo_id)}</td>
-    <td class="${F('faena')}">${sel('faena_id','faenas','— faena —')}${aprox('faena','faenas',b.faena_id)}
+    <td class="${F('faena')}">${edit?`<select data-k="faena_id">${optFaenas(b.faena_id, b.cultivo_id, '— faena —')}</select>`:esc(nombreDe('faenas',b.faena_id)||'—')}${aprox('faena','faenas',b.faena_id)}
       ${edit && !b.faena_id && sinRec.length ? `<div class="bdalias meta" style="margin:2px 0 0">Al elegirla, recordar
         <select data-aliasfaena><option value="">—</option>${sinRec.map(x=>`<option>${esc(x)}</option>`).join('')}</select> como esta faena</div>`:''}</td>
     <td class="${F('fecha')}">${edit?`<input data-k="fecha" type="date" value="${b.fecha||''}">`:fechaES(b.fecha)}</td>
